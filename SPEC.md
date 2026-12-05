@@ -7,6 +7,7 @@
 > - 受試者為台灣人：網站全面繁體中文化，英文原文可切換顯示；卡片顯示中文譯名，但送出資料仍以英文原名為識別；CRT 第 1 題改用新台幣、收入改台灣級距（存值見 `materials.js`）。中文類別名稱以 `analysis/theme_coding_zh.csv` 預設對照，其餘由組員在 `analysis/theme_coding.csv` 補編碼。
 > - 改為**封閉式卡片分類**（使用者決定）：電商 10 類、銀行 11 類，由研究者預先定義；卡片可拖曳或點選放入。sort 每組帶 `key`（英文代碼）與 `name`（中文），payload 有 `sortType: "closed"`。網站只顯示繁中，移除英文原文切換。
 > - 受試者編號：`assign` 依序配發 `participantNo`（P001…），submit 未帶編號時後端補配發；Apps Script 需執行一次 `upgradeSheets()` 更新表頭。
+> - 受試者最多約 25 人 → 改為**受試者內領域設計**：每人分類電商與銀行各一次，一個領域 35 張、另一個隨機 20 張（35 張清單見 `analysis/study_cards.json`），四種分派組平衡；資料格式見 payload v2（`arm`、`sorts[]`）。新增練習／測試模式（`?test=1`）。
 > - 結果儀表板可切換「本次收集／論文原始資料（驗證）」，人數不足時預設顯示後者。
 
 
