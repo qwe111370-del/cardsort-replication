@@ -1,5 +1,5 @@
 window.mountSort = function(root,s,save,finish) {
-  const {escape:e,zh,headline,button}=StudyUI;
+  const {escape:e,bilingual,headline,button}=StudyUI;
   let showIssues=false;
   let moving=null;
   let suppressClickUntil=0;
@@ -12,21 +12,22 @@ window.mountSort = function(root,s,save,finish) {
   const unresolved=()=>s.sort.filter(g=>!g.name.trim());
   const log=(type,fields)=>s.interactions.push({t:Math.max(0,Date.now()-Date.parse(s.sortStartedAt)),type,card:null,from:null,to:null,categoryId:null,name:null,...fields});
   root.innerHTML=headline('Card sort','卡片分類')+
-    '<p class="mobile-advice">建議使用電腦或平板以獲得最佳體驗</p>'+
-    '<div class="boardbar"><div>Drag a card or select it to move it.'+zh('拖曳卡片，或點選卡片後選擇目的地。')+'</div>'+button('Finish sort →','完成分類','finish')+'</div>'+
+    '<p class="mobile-advice">建議使用電腦或平板操作。'+StudyUI.bilingual('On a phone, tap a card to move it.','使用手機時，可點選卡片來移動。')+'</p>'+
+    '<div class="boardbar"><div>'+bilingual('Drag a card or select it to move it.','拖曳卡片，或點選卡片後選擇要移到的類別。')+'</div>'+button('Finish sort →','完成分類','finish')+'</div>'+
     '<div role="alert" id="issues"></div><div class="board" id="board"></div><dialog id="move-dialog" aria-labelledby="move-title"></dialog>';
   const board=root.querySelector('#board'), dialog=root.querySelector('dialog');
-  const cardHTML=card=>'<button type="button" class="sort-card" data-card="'+e(card)+'"><span aria-hidden="true" class="grip">⠿</span>'+e(card)+'</button>';
+  const cardLabel=card=>bilingual(card,Materials.cardsZh[card]);
+  const cardHTML=card=>'<button type="button" class="sort-card" data-card="'+e(card)+'"><span aria-hidden="true" class="grip">⠿</span><span class="card-label">'+cardLabel(card)+'</span></button>';
   function draw() {
     const left=unplaced(), unnamed=unresolved();
     const scroll=board.querySelector('.bank-list')?.scrollTop || 0;
-    board.innerHTML='<section class="bank panel '+(showIssues&&left.length?'invalid':'')+'" data-target="bank"><h2>'+left.length+' cards left</h2>'+zh('待分類卡片')+'<div class="bank-list">'+left.map(cardHTML).join('')+'</div></section>'+
-      '<section class="canvas" data-target="new" aria-label="Categories">'+s.sort.map(g=>
-      '<section class="category tone'+((g.categoryId-1)%8)+(showIssues&&!g.name.trim()?' invalid':'')+'" data-target="'+g.categoryId+'"><div class="category-head"><input aria-label="Category '+g.categoryId+' name" placeholder="Name this category" data-name="'+g.categoryId+'" value="'+e(g.name)+'"><button type="button" data-delete="'+g.categoryId+'" aria-label="Delete category '+g.categoryId+'">×</button></div>'+g.cards.map(x=>cardHTML(x.card)).join('')+'</section>').join('')+
-      '<div class="dropzone" data-target="new"><span aria-hidden="true">＋</span>Drop here to create a new category'+zh('拖放到此處以建立新類別')+'</div></section>';
+    board.innerHTML='<section class="bank panel '+(showIssues&&left.length?'invalid':'')+'" data-target="bank"><h2>'+bilingual(left.length+' cards left','待分類（'+left.length+' 張）')+'</h2>'+'<div class="bank-list">'+left.map(cardHTML).join('')+'</div></section>'+
+      '<section class="canvas" data-target="new" aria-label="分類區">'+s.sort.map(g=>
+      '<section class="category tone'+((g.categoryId-1)%8)+(showIssues&&!g.name.trim()?' invalid':'')+'" data-target="'+g.categoryId+'"><div class="category-head"><input aria-label="類別 '+g.categoryId+' 的名稱" placeholder="為這個類別命名" data-name="'+g.categoryId+'" value="'+e(g.name)+'"><button type="button" data-delete="'+g.categoryId+'" aria-label="刪除類別 '+g.categoryId+'">×</button></div>'+g.cards.map(x=>cardHTML(x.card)).join('')+'</section>').join('')+
+      '<div class="dropzone" data-target="new"><span aria-hidden="true">＋</span>'+bilingual('Drop here to create a new category','拖放到此處以建立新類別')+'</div></section>';
     board.querySelector('.bank-list').scrollTop=scroll;
     const issues=root.querySelector('#issues');
-    issues.textContent=showIssues ? [left.length?left.length+' cards still need a category.':'',unnamed.length?unnamed.length+' categories need a name.':''].filter(Boolean).join(' ') : '';
+    issues.innerHTML=showIssues ? [left.length?bilingual(left.length+' cards still need a category.','還有 '+left.length+' 張卡片待分類。'):'',unnamed.length?bilingual(unnamed.length+' categories need a name.','還有 '+unnamed.length+' 個類別需要命名。'):''].filter(Boolean).join(' ') : '';
   }
   function focusCard(card) {
     Array.from(board.querySelectorAll('[data-card]')).find(b=>b.dataset.card===card)?.focus({preventScroll:true});
@@ -65,9 +66,9 @@ window.mountSort = function(root,s,save,finish) {
   board.addEventListener('focusin',ev=>{if(ev.target.matches('[data-name]')) delete ev.target.dataset.renameIndex;});
   board.addEventListener('input',ev=>{if(ev.target.matches('[data-name]')) rename(ev.target);});
   function menu(card) {
-    dialog.innerHTML='<h2 id="move-title">Move to…</h2>'+zh('移到…')+'<p>'+e(card)+'</p><div class="menu-items">'+
-      s.sort.map(g=>'<button data-dest="'+g.categoryId+'">'+e(g.name||('Category '+g.categoryId))+'</button>').join('')+
-      '<button data-dest="new">＋ New category'+zh('新類別')+'</button><button data-dest="bank">Unsorted cards'+zh('放回未分類')+'</button></div><button id="close-menu">Cancel'+zh('取消')+'</button>';
+    dialog.innerHTML='<h2 id="move-title">'+bilingual('Move to…','移動到…')+'</h2><p>'+cardLabel(card)+'</p><div class="menu-items">'+
+      s.sort.map(g=>'<button data-dest="'+g.categoryId+'">'+(g.name?e(g.name):bilingual('Category '+g.categoryId,'類別 '+g.categoryId))+'</button>').join('')+
+      '<button data-dest="new">'+bilingual('＋ New category','新類別')+'</button><button data-dest="bank">'+bilingual('Unsorted cards','放回未分類')+'</button></div><button id="close-menu">'+bilingual('Cancel','取消')+'</button>';
     dialog.onclick=ev=>{
       const dest=ev.target.closest('[data-dest]');
       if(!dest && !ev.target.closest('#close-menu') && ev.target!==dialog) return;
