@@ -1,0 +1,152 @@
+domain,label,theme
+E,居家,Home/Household
+E,家居,Home/Household
+E,家庭,Home/Household
+E,家用,Home/Household
+E,居家用品,Home/Household
+E,家居用品,Home/Household
+E,生活用品,Home/Household
+E,居家生活,Home/Household
+E,廚房,Kitchen
+E,廚房用品,Kitchen
+E,廚具,Kitchen
+E,廚房家電,Kitchen
+E,烹飪,Kitchen
+E,電腦,Computers & Accessories
+E,電腦周邊,Computers & Accessories
+E,電腦配件,Computers & Accessories
+E,電腦設備,Computers & Accessories
+E,個人,Personal
+E,個人用品,Personal
+E,電子產品,Electronics
+E,電子,Electronics
+E,3c,Electronics
+E,3c產品,Electronics
+E,電器,Electronics
+E,其他,Misc/Other
+E,雜項,Misc/Other
+E,不知道,Misc/Other
+E,空調,Air Heating & Cooling
+E,冷暖,Air Heating & Cooling
+E,冷暖氣,Air Heating & Cooling
+E,冷暖設備,Air Heating & Cooling
+E,空調設備,Air Heating & Cooling
+E,娛樂,Entertainment
+E,影音娛樂,Entertainment
+E,科技,Technology
+E,科技產品,Technology
+E,遊戲,Gaming
+E,電玩,Gaming
+E,電競,Gaming
+E,遊戲機,Gaming
+E,音響,Audio
+E,音訊,Audio
+E,音響設備,Audio
+E,耳機,Audio
+E,照護,Care
+E,保養,Care
+E,個人護理,Care
+E,護理,Care
+E,音樂,Music
+E,樂器,Music
+E,手機,Phones & Accessories
+E,手機配件,Phones & Accessories
+E,通訊,Phones & Accessories
+E,辦公,Office
+E,辦公室,Office
+E,辦公用品,Office
+E,文書,Office
+E,清潔,Cleaning
+E,清潔用品,Cleaning
+E,清潔家電,Cleaning
+E,配件,Accessories
+E,周邊,Accessories
+E,小工具,Gadgets
+E,小物,Gadgets
+E,浴室,Bathroom
+E,衛浴,Bathroom
+E,美容,Health & Beauty
+E,健康美容,Health & Beauty
+E,美妝,Health & Beauty
+E,健康,Health & Beauty
+E,嗜好,Hobbies
+E,興趣,Hobbies
+E,衛生,Hygiene
+E,個人衛生,Hygiene
+E,家電,Appliances
+E,大型家電,Large appliances
+E,大家電,Large appliances
+E,小家電,Small appliances
+E,相機,Cameras
+E,攝影,Cameras
+E,無人機,Drones
+B,保險,Insurance
+B,保險服務,Insurance
+B,帳戶,Accounts
+B,帳戶管理,Accounts
+B,戶頭,Accounts
+B,投資,Investments
+B,理財,Investments
+B,投資理財,Investments
+B,儲蓄,Savings
+B,存款,Savings
+B,定存,Savings
+B,銀行業務,Banking
+B,銀行服務,Banking
+B,銀行,Banking
+B,工具,Tools
+B,房貸,Mortgages
+B,房屋貸款,Mortgages
+B,付款,Payments
+B,支付,Payments
+B,繳費,Payments
+B,轉帳,Payments
+B,退休金,Pensions
+B,年金,Pensions
+B,支援,Support
+B,協助,Support
+B,客服,Support
+B,客戶服務,Support
+B,借貸,Borrowing
+B,借款,Borrowing
+B,安全,Security
+B,資安,Security
+B,帳戶安全,Security
+B,產品,Products
+B,金融產品,Products
+B,貸款,Loans
+B,信貸,Loans
+B,其他,Others
+B,雜項,Others
+B,幫助,Help
+B,說明,Help
+B,求助,Help
+B,教育,Education
+B,學習,Education
+B,理財知識,Financial literacy
+B,金融知識,Financial literacy
+B,理財教育,Financial literacy
+B,退休,Retirement
+B,股票,Stocks
+B,證券,Stocks
+B,日常,Daily
+B,日常生活,Daily
+B,信用卡,Credit/debit cards
+B,金融卡,Credit/debit cards
+B,卡片,Credit/debit cards
+B,簽帳金融卡,Credit/debit cards
+B,計算機,Calculators
+B,試算,Calculators
+B,試算工具,Calculators
+B,債務,Debt
+B,諮詢,Advice
+B,建議,Advice
+B,理財建議,Advice
+B,交易,Trading
+B,數位,Digital
+B,數位服務,Digital
+B,網路銀行,Digital
+B,消費,Spending
+B,支出,Spending
+B,資訊,Information
+B,資訊查詢,Information

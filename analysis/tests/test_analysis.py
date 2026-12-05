@@ -139,3 +139,15 @@ def test_cli_paper(tmp_path):
         assert report["rq1"][d]["r"] == pytest.approx(published,abs=.0005)
     assert report["rq2"]["E50"]["within"]["curve"][-1]["r"] == pytest.approx(1)
     assert report["rq2"]["B30"]["between"]["curve"][-1]["r"] == pytest.approx(report["rq1"]["B"]["r"])
+
+
+def test_chinese_labels_use_domain_dictionary(tmp_path):
+    from cardsort_analysis.statistics import normalize
+    assert normalize("居家 用品類") == normalize("居家用品") == "居家用品"
+    rows = pd.DataFrame({"respondent": ["a", "b", "c"], "categoryId": [1, 1, 1],
+                         "variant": ["E30", "E50", "B30"], "category": ["廚房類", "廚房 相關", "其他"]})
+    result, pending = theme_stats(rows, tmp_path/"pending.csv")
+    assert pending == 0
+    assert result["E30"]["top"] == [{"theme": "Kitchen", "people": 1}]
+    assert result["E50"]["top"] == [{"theme": "Kitchen", "people": 1}]
+    assert result["B30"]["top"] == [{"theme": "Others", "people": 1}]

@@ -33,8 +33,21 @@ def basic_stats(people):
     return output
 
 
+CJK = re.compile(r"[㐀-鿿]")
+ZH_SUFFIX = ("相關", "類別", "類", "區")
+
+
 def normalize(label):
-    words = re.findall(r"[^\W_]+", str(label).casefold())
+    text = str(label).casefold()
+    if CJK.search(text):
+        # 中文類別名稱：去掉空白與標點，再去掉「類、相關」等不影響語意的字尾
+        text = "".join(re.findall(r"[^\W_]+", text))
+        for suffix in ZH_SUFFIX:
+            if len(text) > len(suffix) + 1 and text.endswith(suffix):
+                text = text[:-len(suffix)]
+                break
+        return text
+    words = re.findall(r"[^\W_]+", text)
     def stem(word):
         if len(word) > 4 and word.endswith("ies"):
             return word[:-3]+"y"
@@ -49,13 +62,20 @@ def theme_stats(sorts, output, coding=None):
     dictionary = defaultdict(set)
     for row in reference.dropna().drop_duplicates().itertuples():
         dictionary[row.variant[0], normalize(row.categoryEdited)].add(row.categoryStandardized)
-    manual = pd.read_csv(coding or ROOT / "theme_coding.csv").dropna()
-    overrides = {normalize(row.label): row.theme for row in manual.itertuples()}
+    # 人工編碼表：theme_coding.csv（組員複核）優先於 theme_coding_zh.csv（中文同義詞預設表）；
+    # 可選的 domain 欄（E／B）限定只用於該領域，留空則兩個領域通用
+    overrides = {}
+    for path in ([coding] if coding else [ROOT / "theme_coding_zh.csv", ROOT / "theme_coding.csv"]):
+        manual = pd.read_csv(path, dtype=str, keep_default_na=False)
+        for row in manual.itertuples():
+            if row.label.strip() and row.theme.strip():
+                overrides[getattr(row, "domain", "").strip().upper(), normalize(row.label)] = row.theme.strip()
     pending = set()
     themes = {v: defaultdict(set) for v in VARIANTS}
     for row in sorts.drop_duplicates(["respondent", "categoryId"]).itertuples():
         label = normalize(getattr(row, "categoryEdited", row.category))
-        theme = overrides.get(label) or getattr(row, "categoryStandardized", None)
+        theme = (overrides.get((row.variant[0], label)) or overrides.get(("", label))
+                 or getattr(row, "categoryStandardized", None))
         if pd.isna(theme):
             candidates = dictionary[row.variant[0], label]
             theme = next(iter(candidates)) if len(candidates) == 1 else None

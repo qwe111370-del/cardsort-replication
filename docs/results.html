@@ -1,10 +1,19 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>卡片分類復現結果 · 第 9 組</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%234f46e5'/%3E%3Cpath fill='white' d='M7 7h8v8H7zm10 0h8v8h-8zM7 17h8v8H7zm10 0h8v8h-8z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/results.css"><script defer src="config.js"></script><script defer src="assets/results.js"></script>
 </head><body>
 <header><div class="wrap bar"><a class="brand" href="#top"><span class="mark" aria-hidden="true">▦</span> 認知人因研究 <small>／ 第 9 組</small></a><a href="collect.html">收集中心 ↗</a></div></header>
 <main id="top" class="wrap"><div class="intro"><div><p class="kicker">CARD SORTING REPLICATION</p><h1>卡片分類復現結果</h1><p>從 50 張減至 30 張，參與者的分類結構有多相似？</p></div><aside id="source" role="status">載入分析資料中…</aside></div>
+<div class="source-picker">
+  <div class="segments" role="group" aria-label="分析資料來源">
+    <button type="button" data-source="live" aria-pressed="false">本次收集</button>
+    <button type="button" data-source="paper" aria-pressed="false">論文原始資料（驗證）</button>
+  </div>
+  <p id="source-note" hidden></p>
+  <p id="source-error" role="alert"></p>
+</div>
 <nav aria-label="研究結果"><a href="#summary">研究對照</a><a href="#matrix">相似度矩陣</a><a href="#sizes">樣本數</a><a href="#traits">個人差異</a><a href="#methods">研究方法</a></nav>
 <section id="progress" hidden><h2>即時收集進度</h2><div class="panel" id="progress-body"></div></section>
 <section id="summary"><p class="kicker">RQ1 · STRUCTURE</p><h2>論文與本次復現</h2><p id="sample"></p><div class="grid two" id="comparisons"></div><details class="panel"><summary>完整數值對照與基本差異</summary><div id="detail"></div></details></section>

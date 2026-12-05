@@ -47,8 +47,8 @@ function comparisons(d) {
     add(box,"p","Mantel p = "+number(result.p)+"　·　完整組 / 子集組 k = "+result.k.map(x=>x??"—").join(" / "));
   }
   const box = byId("detail");
-  add(box,"h3","論文基準與本次值");
-  table(box,["情境","指標","論文","本次"],d.comparison.map(x=>{
+  add(box,"h3","論文基準與分析結果");
+  table(box,["情境","指標","論文基準","分析值"],d.comparison.map(x=>{
     let current = number(x.current);
     if (x.current == null) {
       const entry = x.metric==="time"?d.basic[x.scope[0]].time:
@@ -102,7 +102,6 @@ function heatmaps(d) {
 
 function sampleChart(d) {
   const select=byId("which"), target=byId("target"), box=byId("curve");
-  variants.forEach(v=>{add(select,"option",titles[v]).value=v;});
   function draw() {
     box.replaceChildren();
     const v=select.value;
@@ -154,9 +153,11 @@ function sampleChart(d) {
   draw();
 }
 
-function render(d) {
+function render(d, source) {
   const m=d.meta;
-  byId("source").textContent={ "paper-demo":"論文資料示範",api:"本次收集 · API",file:"本次匯入 · JSON" }[m.dataSource];
+  for(const id of ["comparisons","detail","heatmaps","splits","themes","audit"]) byId(id).replaceChildren();
+  byId("source").classList.toggle("paper",source==="paper");
+  byId("source").textContent=source==="paper"?"論文原始資料 · 驗證用":"本次收集";
   add(byId("source"),"small","更新於 "+new Date(m.generatedAt).toLocaleString("zh-TW"));
   byId("sample").textContent="納入 "+Object.values(m.n).reduce((a,b)=>a+b,0)+" 人（依論文原作全數納入；注意力檢查未通過 "+(m.attentionFailed??0)+" 人"+(m.excludeAttention?"，已排除 "+m.excluded+" 人":"")+"），重複 "+m.duplicates+" 筆。"+variants.map(v=>v+"（n = "+m.n[v]+"）").join("、");
   comparisons(d);heatmaps(d);sampleChart(d);
@@ -171,7 +172,7 @@ function render(d) {
     t.top.forEach(row=>add(add(list,"li",row.theme),"span",row.people));
   }
   byId("pending").textContent="待人工編碼的相異標籤共 "+d.uncodedLabels+" 個。每位參與者在同一主題最多計一次。";
-  byId("method-counts").textContent="本次置換 "+m.permutations+" 次，每個樣本數重抽 "+m.resamples+" 次，各特質隨機分半 "+m.resamples+" 次。"+(m.quick?"快速測試模式。":"");
+  byId("method-counts").textContent="分析人數："+variants.map(v=>v+" "+m.n[v]+" 人").join("、")+"。置換 "+m.permutations+" 次，每個樣本數重抽 "+m.resamples+" 次，各特質隨機分半 "+m.resamples+" 次。"+(m.quick?"快速測試模式。":"");
   if(d.publishedMatrixCheck){
     const audit=byId("audit");
     add(audit,"h3","論文附錄矩陣核對");
@@ -202,7 +203,60 @@ async function progress(){
 }
 progress();
 if(window.CARDSORT_CONFIG?.apiUrl)setInterval(progress,30000);
-fetch("results/results.json",{cache:"no-cache"}).then(res=>{
-  if(!res.ok)throw Error();
+const sourceButtons=document.querySelectorAll(".segments button");
+const files={live:"results/results.json",paper:"results/paper.json"};
+let selectionVersion=0;
+let liveVersion=0;
+
+async function load(source){
+  const res=await fetch(files[source],{cache:"no-cache"});
+  if(!res.ok) throw Error("無法取得分析資料");
   return res.json();
-}).then(render).catch(()=>{byId("source").textContent="無法載入分析結果，請稍後重新整理。";});
+}
+
+async function loadLive(){
+  const version=++liveVersion;
+  const data=await load("live");
+  const counts=variants.map(v=>data.meta.n[v]);
+  const total=counts.reduce((sum,n)=>sum+n,0);
+  const ready=total>=16 && counts.every(n=>n>=4);
+  if(version===liveVersion){
+    const note=byId("source-note");
+    note.hidden=ready;
+    note.textContent=ready?"":"本次收集目前 "+total+" 人，人數不足時先顯示以論文原始資料驗證分析程式的結果。";
+  }
+  return {data,ready};
+}
+
+async function selectSource(source, updateUrl=false){
+  const version=++selectionVersion;
+  byId("source-error").textContent="";
+  try{
+    let data;
+    if(source!=="paper"){
+      const live=await loadLive();
+      if(version!==selectionVersion) return;
+      source=source || (live.ready?"live":"paper");
+      data=live.data;
+    }
+    if(source==="paper") data=await load("paper");
+    if(version!==selectionVersion) return;
+    render(data,source);
+    for(const button of sourceButtons) button.setAttribute("aria-pressed",String(button.dataset.source===source));
+    if(updateUrl){
+      const url=new URL(location.href);
+      url.searchParams.set("source",source);
+      history.replaceState(history.state,"",url);
+    }
+  }catch{
+    if(version!==selectionVersion) return;
+    if(!document.querySelector('.segments [aria-pressed="true"]')) byId("source").textContent="分析資料未載入";
+    byId("source-error").textContent="無法載入分析結果，請點選資料來源重試。";
+  }
+}
+
+variants.forEach(v=>{add(byId("which"),"option",titles[v]).value=v;});
+for(const button of sourceButtons) button.onclick=()=>selectSource(button.dataset.source,true);
+const requested=new URL(location.href).searchParams.get("source");
+if(requested==="paper") loadLive().catch(()=>{}); // 更新收集人數說明，獨立於論文資料載入。
+selectSource(requested==="live" || requested==="paper"?requested:null);
