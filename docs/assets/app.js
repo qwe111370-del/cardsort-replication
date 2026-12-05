@@ -129,6 +129,7 @@
         const sel=staff.querySelector('select'),empty=!Object.hasOwn(M.collectors,sel.value);
         staff.classList.toggle('invalid',empty);
         if(empty){first=staff;sel.setAttribute('aria-invalid','true');}
+        else s.collector=sel.value; // 以畫面上的選項為準，避免狀態未同步時送出空白主持人
       }
       for(const field of (practice?[]:form.querySelectorAll('[data-required]'))) {
         const empty=!field.querySelector(':checked');field.classList.toggle('invalid',empty);
