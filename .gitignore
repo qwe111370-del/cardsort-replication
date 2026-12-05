@@ -1,0 +1,10 @@
+/_refs/
+/backend/Code.filled.gs
+/backend/export_key.txt
+/analysis/.venv/
+/tools/mock_data/
+__pycache__/
+*.pyc
+/analysis/output/*
+!/analysis/output/.gitkeep
+.pytest_cache/

@@ -1,0 +1,93 @@
+"""矩陣、BMM 與分群的演算法依 Kuric 等人 paper_utils.py（CC BY-NC 4.0）重新實作。"""
+import numpy as np
+from kneed import KneeLocator
+from scipy.stats import rankdata
+from sklearn.cluster import KMeans
+from sklearn.manifold import MDS
+from sklearn.metrics import adjusted_mutual_info_score
+
+UPPER = np.triu_indices(50, 1)
+
+
+def contributions(people, sorts, names):
+    ids = {who: i for i, who in enumerate(people.respondent)}
+    positions = {name: i for i, name in enumerate(names)}
+    membership = np.full((len(ids), 50), -1)
+    for row in sorts.itertuples():
+        p, c = ids[row.respondent], positions[row.card]
+        if membership[p, c] != -1:
+            raise ValueError("同一張卡出現兩次")
+        membership[p, c] = int(row.categoryId)
+    left, right = (membership[:, col] for col in UPPER)
+    seen = (left >= 0) & (right >= 0)
+    return np.stack([seen & (left == right), seen], axis=1)
+
+
+def similarity(counts):
+    paired, seen = counts
+    return np.divide(paired, seen, out=np.zeros_like(seen, dtype=float), where=seen > 0) * 100
+
+
+def square(vector):
+    matrix = np.zeros((50, 50))
+    matrix[UPPER] = vector
+    return matrix + matrix.T
+
+
+def bmm(vector):
+    weights = square(vector)
+    groups = [[i] for i in range(50)]
+    while len(groups) > 1:
+        np.fill_diagonal(weights, -1)
+        i, j = np.unravel_index(weights.argmax(), weights.shape)
+        groups[i].extend(groups.pop(j))
+        merged = np.maximum(weights[i], weights[j])
+        weights[i, :] = weights[:, i] = merged
+        weights = np.delete(np.delete(weights, j, axis=0), j, axis=1)
+    return groups[0]
+
+
+def clusters(vector, stop):
+    if np.ptp(vector) == 0:
+        return None
+    distances = 100 - square(vector)
+    # 與論文套件版本、初始化及距離矩陣一致。
+    embedding = MDS(n_components=3, dissimilarity="precomputed", random_state=2,
+                    n_init=4, normalized_stress=False).fit_transform(distances)
+    ks = range(2, stop)
+    fits = [KMeans(n_clusters=k, n_init=1, random_state=0).fit(embedding) for k in ks]
+    elbow = KneeLocator(ks, [fit.inertia_ for fit in fits], curve="convex", direction="decreasing").elbow
+    return None if elbow is None else fits[int(elbow)-2].labels_
+
+
+def ami(first, second):
+    if first is not None and second is not None:
+        return float(adjusted_mutual_info_score(first, second))
+
+
+def unit_ranks(vector):
+    ranks = rankdata(vector)
+    ranks -= ranks.mean()
+    norm = np.linalg.norm(ranks)
+    return ranks / norm if norm else None
+
+
+def correlation(first, second):
+    a, b = unit_ranks(first), unit_ranks(second)
+    return None if a is None or b is None else float(np.clip(a @ b, -1, 1))
+
+
+def mantel(first, second, rng, permutations, progress):
+    a, b = unit_ranks(first), unit_ranks(second)
+    if a is None or b is None:
+        progress.update(permutations)
+        return None, None
+    observed = float(a @ b)
+    ranked = square(b)
+    extreme = 0
+    for _ in range(permutations):
+        perm = rng.permutation(50)
+        sample = ranked[perm[UPPER[0]], perm[UPPER[1]]]
+        extreme += abs(a @ sample) >= abs(observed)-1e-14
+        progress.update()
+    return observed, float((extreme+1)/(permutations+1))
