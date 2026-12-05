@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 import random
-import secrets
 import tempfile
 from datetime import datetime, timedelta, timezone
 from functools import partial
@@ -205,21 +204,19 @@ def reject_constant(value):
     raise ValueError("invalid JSON")
 
 
-def create_server(port, key="devkey", path=DB, reset=False, docs=ROOT / "docs"):
+def create_server(port, path=DB, reset=False, docs=ROOT / "docs"):
     store = Store(path, reset)
     server = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(docs)))
     server.store = store
-    server.key = key
     return server
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--key", default="devkey")
     parser.add_argument("--reset", action="store_true", help="清空本機模擬資料庫")
     args = parser.parse_args()
-    with create_server(args.port, args.key, reset=args.reset) as server:
+    with create_server(args.port, reset=args.reset) as server:
         print(f"本機網址 http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()

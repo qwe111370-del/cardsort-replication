@@ -1,5 +1,13 @@
 # 卡片分類復現實驗：系統規格書（SPEC）
 
+> **實作後的變更（2026-12-05）**
+> - 不用個人專屬連結；初始問卷加必填「實驗主持人」下拉選單（冉云豪、連顥哲、曾孟薰、王浩宇）。
+> - 匯出改為公開匿名匯出（去除文字意見與瀏覽器資訊），排程分析不需任何 secret。
+> - 依論文原作：Mantel 用 Pearson、主分析不排除注意力檢查未通過者（已用論文資料重現 r = .933／.783）。
+> - 受試者為台灣人：網站全面繁體中文化，英文原文可切換顯示；卡片顯示中文譯名，但送出資料仍以英文原名為識別；CRT 第 1 題改用新台幣、收入改台灣級距（存值見 `materials.js`）。中文類別名稱以 `analysis/theme_coding_zh.csv` 預設對照，其餘由組員在 `analysis/theme_coding.csv` 補編碼。
+> - 結果儀表板可切換「本次收集／論文原始資料（驗證）」，人數不足時預設顯示後者。
+
+
 復現對象：Kuric, Demcak & Krajcovic (2026). *Card Sorting with Fewer Cards and the Same Mental Models? A Re-examination of an Established Practice.* IJHCI. DOI 10.1080/10447318.2025.2603633
 原始材料與資料：https://github.com/cardsort-research/card-sorting-design（CC BY-NC 4.0），本機副本在 `_refs/paper-card-sorting-design/`（唯讀參考，不進 repo）與 `analysis/reference/`。
 
@@ -193,7 +201,7 @@ That's it, let's get started!
 - `GET  {apiUrl}?action=stats` → 只給彙總、不含個資：
   `{"ok":true,"total":12,"valid":11,"byVariant":{"E50":3,...},"byCollector":{"ran":4,...},"byCollectorVariant":{"ran":{"E50":1,...},...},"lastSubmissionAt":"ISO8601","updatedAt":"ISO8601"}`
   `valid` = 兩題注意力檢查都通過的人數。
-- `GET  {apiUrl}?action=export&key=<EXPORT_KEY>` → `{"ok":true,"submissions":[payload, ...]}`（完整原始 payload 陣列）。key 錯誤回 `{"ok":false,"error":"unauthorized"}`。
+- `GET  {apiUrl}?action=export` → `{"ok":true,"submissions":[payload, ...]}`。公開、不需金鑰；已移除 `answers.note`、`answers.crtSeenWhich` 與 `client`。
 - `GET  {apiUrl}?action=ping` → `{"ok":true,"version":"1.0.0"}`
 
 前端送出策略：最多重試 5 次（指數退避），失敗時保留 localStorage 佇列，下次開啟網頁自動補送；感謝頁提供「下載備份檔（JSON）」按鈕。`apiUrl` 為空字串時視為「離線示範模式」：用前端隨機分派，資料只存本機並提供下載，頁面頂端顯示黃色提示條「示範模式：資料不會上傳」。
@@ -208,9 +216,9 @@ That's it, let's get started!
 ## 7. 分析管線（Codex B）
 
 依論文方法實作，資料欄位與論文 `respondents.csv`／`results.csv` 對齊：
-1. 讀取資料：`--source api`（呼叫 export，URL 與 key 從環境變數 `CARDSORT_API_URL`、`CARDSORT_EXPORT_KEY` 讀）、`--source file <json>`、`--source paper`（論文原始資料 `analysis/reference/`，用來驗證程式正確）。
-2. 排除：注意力檢查任一題未通過者排除（論文作法），並在輸出中報告排除人數；同一 respondent 只取一筆。
-3. 結構分析（RQ1）：每個情境建立 paired、seen、similarity（paired ÷ seen × 100，子集用這個分母校正）矩陣；Full vs Subset 用 Mantel 檢定（Spearman，置換 999 次）求 r 與 p；MDS(3 維, dissimilarity = 100 − similarity) + k-means，用 elbow（kneed）選 k，再算 AMI。演算法照 `analysis/reference/paper_utils.py`（可閱讀，不要整段複製；需要沿用之處註明來源）。
+1. 讀取資料：`--source api`（呼叫匿名 export；URL 取環境變數 `CARDSORT_API_URL`，未設定時讀 `docs/config.js`）、`--source file <json>`、`--source paper`（論文原始資料 `analysis/reference/`，用來驗證程式正確）。
+2. 篩選：同一 respondent 只取一筆。依論文原作，主分析納入全部受試者，另報告注意力檢查未通過人數；`--exclude-attention` 可做排除後的敏感度分析。
+3. 結構分析（RQ1）：每個情境建立 paired、seen、similarity（paired ÷ seen × 100，子集用這個分母校正）矩陣；Full vs Subset 用 Mantel 檢定（Pearson，與論文所用 skbio 預設相同，雙尾置換 999 次）求 r 與 p；MDS(3 維, dissimilarity = 100 − similarity) + k-means，用 elbow（kneed）選 k，再算 AMI。演算法照 `analysis/reference/paper_utils.py`（可閱讀，不要整段複製；需要沿用之處註明來源）。
 4. 基本差異：time、categories、5 題 feedback 的中位數，Mann–Whitney U 與效果量 r。
 5. 語言／主題（RQ1）：類別名稱正規化（小寫、去標點、詞形還原或簡易 stemming）。主題標準化：用論文 results.csv 的 `categoryEdited → categoryStandardized` 對照表當自動字典；查不到的列為「待人工編碼」，輸出 `analysis/output/uncoded_labels.csv`，組員可在 `analysis/theme_coding.csv`（欄位 label, theme）補上，下次分析自動套用。報告各情境主題數與前十大主題人數。
 6. RQ2 樣本數：組內 bootstrap（n = 2…N，每個 n 重抽 20 次，與該組全體矩陣算相關與 AMI，找 r ≥ .90、AMI ≥ .70 所需人數）；組間 bootstrap（子集抽 n 人對完整組全體）。人數不足時跳過並標註。
@@ -239,6 +247,6 @@ That's it, let's get started!
 - 連到 results.html 的入口。
 
 ## 11. 驗收共通要求
-- 不含任何帳密或 export key；`docs/config.js` 的 `apiUrl` 預設空字串，由整合者填入。
+- 不含任何帳密或金鑰；`docs/config.js` 的 `apiUrl` 已填入正式後端網址。
 - 程式註解用繁體中文；識別字用英文。
 - 引用他人程式處註明來源與授權。
