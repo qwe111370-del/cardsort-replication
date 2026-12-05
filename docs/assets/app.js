@@ -13,10 +13,11 @@
   function fresh(collector='') {
     const start=now();
     return {respondent:uuid(),collector,participantNo:'',consent:false,page:'welcome',startedAt:start,entered:start,
-      pageTimes:Object.fromEntries(Logic.pages.map(p=>[p,0])),answers:{crtSeenWhich:'',note:''},sorts:[],design:'within-domain-v1'};
+      pageTimes:Object.fromEntries(Logic.pages.map(p=>[p,0])),answers:{crtSeenWhich:'',note:''},sorts:[],design:'within-domain-v1',mv:'zh-TW-closed-3'};
   }
   let s=api.storage.get(draftKey)||fresh(), uploaded=false, sending=false;
-  if(s.design!=='within-domain-v1') s=fresh();
+  // 類別或材料改版時，舊草稿（例如 10／11 類版本）直接重置，避免送出時被後端拒收
+  if(s.design!=='within-domain-v1'||s.mv!=='zh-TW-closed-3') s=fresh();
   function currentSort() {return s.sorts[Number(s.page.slice(-1))-1];}
   function answers() {return s.page.startsWith('feedback')?currentSort().feedback:s.answers;}
   function begin(assignment) {
