@@ -1,0 +1,54 @@
+name: Analyze card sorts
+# 每小時抓取公開匯出（匿名、已去除自由文字），重跑分析並更新 docs/results/results.json。
+# 不需要任何 secret：API 網址讀自 docs/config.js。
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: analyze-card-sorts
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check configuration
+        id: config
+        run: |
+          if grep -Eq "apiUrl:\s*'https://" docs/config.js; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs/config.js 尚未設定 apiUrl，本次略過分析。"
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.config.outputs.ready == 'true'
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: analysis/requirements.txt
+      - name: Install dependencies
+        if: steps.config.outputs.ready == 'true'
+        run: python -m pip install -r analysis/requirements.txt
+      - name: Analyze submissions
+        if: steps.config.outputs.ready == 'true'
+        run: python analysis/run_analysis.py --source api
+      - name: Publish aggregate changes
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          git add -- docs/results/results.json
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore: update results [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
