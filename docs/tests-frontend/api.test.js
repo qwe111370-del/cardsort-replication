@@ -43,9 +43,9 @@ test('分派請求、錯誤回應的備援與示範模式資料隔離',async()=>
   const {api}=fixture('/api',async(url)=>{
     assert.equal(url.searchParams.get('action'),'assign');assert.equal(url.searchParams.get('collector'),'R');
     assert.equal(url.searchParams.get('respondent'),'r1');
-    return success({arm:good?'B20-E35':'invalid'});
+    return success({arm:good?'B18-E30':'invalid'});
   });
-  assert.equal((await api.assign('R','r1')).arm,'B20-E35');good=false;
+  assert.equal((await api.assign('R','r1')).arm,'B18-E30');good=false;
   assert.equal((await api.assign('R','r1')).assignMethod,'local');
   let calls=0;
   const demo=fixture('',async()=>{calls++;throw Error();});

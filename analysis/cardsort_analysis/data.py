@@ -37,7 +37,7 @@ class Design:
 
 
 PAPER = Design("between-50-30", 50, 30)
-LIVE = Design("within-domain-35-20", 35, 20)
+LIVE = Design("within-domain-30-18", 30, 18)
 
 BASIC = ("time", "categories", "labelClarity", "sortDifficulty", "concentration", "timeAmount", "cardQuantity")
 TRAITS = {"bfExtra": (-1, 6, 11), "bfAgree": (2, -7, 12), "bfConsc": (-3, -8, 13),

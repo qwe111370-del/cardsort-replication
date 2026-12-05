@@ -77,7 +77,7 @@ async function run(browser,width,practice=false) {
       assert.deepEqual(await page.locator('.bank .sort-card').allTextContents(),before);
     }
   }
-  assert.deepEqual([...rounds].sort((a,b)=>a-b),[20,35]);
+  assert.deepEqual([...rounds].sort((a,b)=>a-b),[18,30]);
   await survey();
   if(practice) {
     await page.getByRole('heading',{name:'測試完成，資料未送出'}).waitFor();await layout();

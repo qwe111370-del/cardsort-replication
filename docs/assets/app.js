@@ -13,11 +13,11 @@
   function fresh(collector='') {
     const start=now();
     return {respondent:uuid(),collector,participantNo:'',consent:false,page:'welcome',startedAt:start,entered:start,
-      pageTimes:Object.fromEntries(Logic.pages.map(p=>[p,0])),answers:{crtSeenWhich:'',note:''},sorts:[],design:'within-domain-v1',mv:'zh-TW-closed-3'};
+      pageTimes:Object.fromEntries(Logic.pages.map(p=>[p,0])),answers:{crtSeenWhich:'',note:''},sorts:[],design:'within-domain-v1',mv:'zh-TW-closed-4'};
   }
   let s=api.storage.get(draftKey)||fresh(), uploaded=false, sending=false;
   // 類別或材料改版時，舊草稿（例如 10／11 類版本）直接重置，避免送出時被後端拒收
-  if(s.design!=='within-domain-v1'||s.mv!=='zh-TW-closed-3') s=fresh();
+  if(s.design!=='within-domain-v1'||s.mv!=='zh-TW-closed-4') s=fresh();
   function currentSort() {return s.sorts[Number(s.page.slice(-1))-1];}
   function answers() {return s.page.startsWith('feedback')?currentSort().feedback:s.answers;}
   function begin(assignment) {
@@ -162,7 +162,7 @@
       displayNumber();uploaded=true;
       if(api.storage.get(draftKey)?.respondent===s.respondent)api.storage.remove(draftKey);
       status.innerHTML=e('資料已送出');
-    } catch {status.innerHTML=e('上傳或儲存失敗，請下載備份或重新送出。');retry.hidden=false;}
+    } catch (error) {status.textContent=error.message+'。上傳或儲存失敗，可下載備份。';retry.hidden=false;}
     finally {sending=false;const next=view.querySelector('#restart');if(next)next.disabled=false;}
   }
   function done(){

@@ -62,7 +62,7 @@ class MockTests(unittest.TestCase):
                           "feedback": dict.fromkeys(FEEDBACK, 3)})
         return {"respondent": str(uuid.uuid4()), "collector": "R", "arm": arm,
                 "assignMethod": "local", "locale": "zh-TW", "sortType": "closed",
-                "materialsVersion": "zh-TW-closed-3", "design": "within-domain-v1", "client": {},
+                "materialsVersion": "zh-TW-closed-4", "design": "within-domain-v1", "client": {},
                 "kiosk": False, "startedAt": "2026-12-05T00:00:00Z", "totalTime": 120, "pageTimes": {},
                 "answers": answers, "sorts": sorts, **changes}
 
@@ -110,21 +110,44 @@ class MockTests(unittest.TestCase):
 
     def test_stats_use_answers(self):
         self.assertIsNone(self.get("stats")["lastSubmissionAt"])
-        people = [self.payload(), self.payload(collector="L", arm="B35-E20")]
+        people = [self.payload(), self.payload(collector="L", arm="B30-E18")]
         people[1]["answers"]["att2"] = "12"
         for p in people:
             self.assertFalse(self.submit(p)["duplicate"])
         self.assertTrue(self.submit(people[0])["duplicate"])
         s = self.get("stats")
         self.assertEqual(set(s), {"ok", "total", "valid", "byCollector", "byVariant",
-                                   "byArm", "lastSubmissionAt", "updatedAt"})
+                                   "byArm", "legacy", "lastSubmissionAt", "updatedAt"})
         self.assertEqual((s["total"], s["valid"]), (2, 1))
-        self.assertEqual(s["byVariant"], {"E35": 1, "B35": 1, "B20": 1, "E20": 1})
+        self.assertEqual(s["byVariant"], {"E30": 1, "B30": 1, "B18": 1, "E18": 1})
         self.assertEqual(s["byCollector"], {"R": 1, "L": 1, "W": 0, "T": 0, "other": 0})
-        self.assertEqual(s["byArm"]["B35-E20"], 1)
+        self.assertEqual(s["byArm"]["B30-E18"], 1)
         self.assertTrue(s["lastSubmissionAt"])
         self.assertEqual([x["respondent"] for x in self.get("export")["submissions"]],
                          [x["respondent"] for x in people])
+
+    def test_legacy_submission_and_assignments(self):
+        self.assign("old-complete")
+        self.assign("old-pending")
+        legacy = self.payload(respondent="old-complete", arm="B35-E20",
+                              materialsVersion="zh-TW-closed-3", participantNo="P001")
+        db = json.loads(self.db.read_text())
+        for assignment in db["assignments"]:
+            assignment["arm"] = legacy["arm"]
+        db["submissions"].append({"receivedAt": "2026-12-01", "payload": legacy})
+        self.db.write_text(json.dumps(db))
+        self.assertEqual(self.submit(legacy)["error"], "網站已更新，請重新整理頁面後再開始")
+        new = self.assign("new")
+        self.assertIn(new["arm"], ARMS)
+        self.assertEqual(new["counts"], dict.fromkeys(ARMS, 0))
+        self.assertEqual(new["participantNo"], "P003")
+        self.submit(self.payload(respondent="new", arm=new["arm"]))
+        s = self.get("stats")
+        json.dumps(s, allow_nan=False)
+        self.assertEqual((s["legacy"], s["total"], s["valid"]), (1, 1, 1))
+        self.assertEqual(s["byArm"], {arm: int(arm == new["arm"]) for arm in ARMS})
+        self.assertEqual(sum(s["byVariant"].values()), 2)
+        self.assertEqual(sum(s["byCollector"].values()), 1)
 
     def test_participant_numbers(self):
         self.assertEqual(self.assign("first")["participantNo"], "P001")
@@ -146,8 +169,8 @@ class MockTests(unittest.TestCase):
     def test_validation(self):
         for changes in [{"collector": "bad"}, {"respondent": ""}, {"sorts": []}]:
             self.assertFalse(self.submit(self.payload(**changes))["ok"])
-        for field, value in [("order", 2), ("domain", "B"), ("variant", "E20"), ("feedback", {}),
-                             ("categories", 2), ("cardsShown", ["Irons"] * 35)]:
+        for field, value in [("order", 2), ("domain", "B"), ("variant", "E18"), ("feedback", {}),
+                             ("categories", 2), ("cardsShown", ["Cameras"] * 30)]:
             p = self.payload()
             p["sorts"][0][field] = value
             self.assertEqual(self.submit(p)["error"], "invalid sorts")
@@ -161,7 +184,7 @@ class MockTests(unittest.TestCase):
             elif mutation == "duplicate":
                 r["sort"][0]["cards"][-1]["card"] = r["cardsShown"][0]
             else:
-                p["arm"] = "B20-E35"
+                p["arm"] = "B18-E30"
             self.assertEqual(self.submit(p)["error"], "invalid sorts")
         self.assertFalse(self.get("assign", collector="bad", respondent="a")["ok"])
         self.assertFalse(self.post(b"bad json")["ok"])

@@ -21,17 +21,17 @@ for(const [domain,keys] of Object.entries({
   });
 }
 test('封閉式資料保留原名與固定類別序號，只計入使用的類別',()=>{
-  const sorts=Logic.createSorts('E35-B20',Materials.studyCards);
+  const sorts=Logic.createSorts('E30-B18',Materials.studyCards);
   for(const r of sorts){
     r.sort=closed.groups(r.domain);
     r.sort[1].cards=r.cardsShown.map((card,i)=>({card,order:i+1}));
   }
-  const p=Logic.payload({arm:'E35-B20',sorts,answers:{},participantNo:'P007'}, {}, false);
+  const p=Logic.payload({arm:'E30-B18',sorts,answers:{},participantNo:'P007'}, {}, false);
   for(const r of p.sorts){
     assert.deepEqual(r.sort,[sorts[r.order-1].sort[1]]);
     assert.equal(r.categories,1);
   }
-  assert.equal(p.materialsVersion,'zh-TW-closed-3');
+  assert.equal(p.materialsVersion,'zh-TW-closed-4');
   assert.equal(p.design,'within-domain-v1');
   assert.equal(p.sortType,'closed');
   assert.equal(p.participantNo,'P007');

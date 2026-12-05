@@ -1,6 +1,6 @@
-const VARIANTS = ['E35','E20','B35','B20'];
-const ARMS = ['E35-B20','B20-E35','E20-B35','B35-E20'];
-const STUDY_CARDS = {"E": ["Air Conditioners", "Air Purifiers", "Cameras", "Chargers", "Coffee Makers", "Computer Mice", "Desktop Computers", "Dishwashers", "Drones", "Electric Kettles", "Electric Toothbrushes", "Fans", "Fridges", "Gaming Consoles", "Hair Dryers", "Headphones", "Irons", "Keyboards", "Laptops", "Microwave Ovens", "Monitors", "Musical Instruments", "Ovens", "PC Games", "Printers", "Radios", "Shavers", "Smart Watches", "Smartphones", "Speakers", "Tablets", "Televisions", "Vacuum Cleaners", "VR Headsets", "Washing Machines"], "B": ["Account Statements", "Bonds", "Budgeting Tools and Resources", "Car Insurance Renewal", "Cardless Cash Withdrawal", "Claims", "Credit Score", "Current Accounts", "Daily Savings", "Data and Privacy Control", "Debit Cards", "Debt Management Services", "Financial Assistance", "Fixed Deposit", "Fixed-rate Credit Card", "Fraud Alerts and Monitoring", "Fund Performance", "Google/Apple Pay", "Interest Rates", "International Payments", "Investment Accounts", "Life Insurance Coverage", "Mobile Banking App", "Mortgage Calculator", "Mortgage Rates", "Online Purchases", "Overdraft Protection", "Personal Loan Calculator", "Personal Pension", "Personalised Financial Advice", "Retirement Planning Calculator", "Rewards Programme", "Savings Options", "Stock Trading and Shares", "Travel Insurance"]};
+const VARIANTS = ['E30','E18','B30','B18'];
+const ARMS = ['E30-B18','B18-E30','E18-B30','B30-E18'];
+const STUDY_CARDS = {"E": ["Air Conditioners", "Air Purifiers", "Cameras", "Chargers", "Coffee Makers", "Computer Mice", "Desktop Computers", "Dishwashers", "Drones", "Electric Kettles", "Fans", "Fridges", "Gaming Consoles", "Hair Dryers", "Headphones", "Keyboards", "Laptops", "Microwave Ovens", "Monitors", "Ovens", "PC Games", "Printers", "Smart Watches", "Smartphones", "Speakers", "Tablets", "Televisions", "Vacuum Cleaners", "VR Headsets", "Washing Machines"], "B": ["Account Statements", "Bonds", "Budgeting Tools and Resources", "Car Insurance Renewal", "Claims", "Credit Score", "Current Accounts", "Daily Savings", "Data and Privacy Control", "Debit Cards", "Debt Management Services", "Financial Assistance", "Fixed Deposit", "Fixed-rate Credit Card", "Fraud Alerts and Monitoring", "Google/Apple Pay", "International Payments", "Investment Accounts", "Life Insurance Coverage", "Mobile Banking App", "Mortgage Calculator", "Mortgage Rates", "Overdraft Protection", "Personal Loan Calculator", "Personal Pension", "Personalised Financial Advice", "Retirement Planning Calculator", "Savings Options", "Stock Trading and Shares", "Travel Insurance"]};
 const GROUPS = {"E": [["home", "居家家電"], ["kitchen", "廚房家電"], ["computer", "電腦與周邊"], ["mobile", "手機與行動裝置"], ["entertainment", "影音娛樂與遊戲"]], "B": [["accounts", "帳戶與支付"], ["savings", "儲蓄與投資"], ["borrowing", "貸款與信用"], ["insurance", "保險與退休"], ["support", "安全與理財協助"]]};
 const FEEDBACK = ['labelClarity','sortDifficulty','concentration','timeAmount','cardQuantity'];
 const COLLECTORS = ['R', 'L', 'T', 'W', 'other'];
@@ -126,12 +126,13 @@ function doPost(e) {
 }
 
 function validateStudy(p) {
+  if (p.materialsVersion!=='zh-TW-closed-4') throw new InputError('網站已更新，請重新整理頁面後再開始');
   if (!ARMS.includes(p.arm)) throw new InputError('invalid arm');
   const rating=v=>Number.isInteger(v) && v>=1 && v<=5;
   const duration=v=>Number.isInteger(v) && v>=0;
   const textKeys=['age','gender','education','income','domainE','domainB','crt1','crt2','crt3',
     'crtSeen','crtSeenWhich','att1','att2','note'];
-  if (p.design!=='within-domain-v1' || p.materialsVersion!=='zh-TW-closed-3' || p.sortType!=='closed' ||
+  if (p.design!=='within-domain-v1' || p.sortType!=='closed' ||
       p.locale!=='zh-TW' || !['server','local'].includes(p.assignMethod) || typeof p.kiosk!=='boolean' ||
       !isObject(p.client) || !isObject(p.pageTimes) || !Object.values(p.pageTimes).every(duration) ||
       typeof p.startedAt!=='string' || !Number.isFinite(Date.parse(p.startedAt)) || !duration(p.totalTime) ||
@@ -186,6 +187,7 @@ function assign(id, q) {
   const rows = readRows(id, 'assignments!A2:E');
   const participantNo = numberFor(rows, q.respondent);
   for (const [, respondent, , , arm] of readRows(id, 'submissions!A2:E')) {
+    if (!ARMS.includes(arm)) continue;
     counts[arm]++;
     occupied.set(respondent, arm);
   }
@@ -297,16 +299,19 @@ function stats(id) {
   const names=['receivedAt','collector','arm','att1Pass','att2Pass','E_variant','B_variant'];
   const indices=names.map(name=>header.indexOf(name));
   if(indices.includes(-1)) throw new Error('請先更新表頭');
-  const total=sheet.getLastRow()-1;
-  const rows=total?sheet.getRange(2,1,total,Math.max(...indices)+1).getValues():[];
-  let valid=0,lastSubmissionAt=null;
+  const rowCount=sheet.getLastRow()-1;
+  const rows=rowCount?sheet.getRange(2,1,rowCount,Math.max(...indices)+1).getValues():[];
+  let legacy=0,valid=0,lastSubmissionAt=null;
   for (const row of rows) {
     const [at,collector,arm,att1,att2,e,b]=indices.map(i=>row[i]);
-    byArm[arm]++;byCollector[collector]++;byVariant[e]++;byVariant[b]++;
+    if (!ARMS.includes(arm)) { legacy++; continue; }
+    byArm[arm]++;
+    if (COLLECTORS.includes(collector)) byCollector[collector]++;
+    for (const variant of [e,b]) if (VARIANTS.includes(variant)) byVariant[variant]++;
     if(att1 && att2) valid++;
     lastSubmissionAt=at;
   }
-  return {ok:true,total,valid,byArm,byVariant,byCollector,lastSubmissionAt,updatedAt:new Date().toISOString()};
+  return {ok:true,total:rowCount-legacy,legacy,valid,byArm,byVariant,byCollector,lastSubmissionAt,updatedAt:new Date().toISOString()};
 }
 
 const PRIVATE_ANSWERS = ['note', 'crtSeenWhich'];

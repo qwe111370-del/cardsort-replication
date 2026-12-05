@@ -15,8 +15,8 @@ from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "tools/mock_data/db.json"
-VARIANTS = ("E35", "E20", "B35", "B20")
-ARMS = ("E35-B20", "B20-E35", "E20-B35", "B35-E20")
+VARIANTS = ("E30", "E18", "B30", "B18")
+ARMS = ("E30-B18", "B18-E30", "E18-B30", "B30-E18")
 STUDY_CARDS = json.loads((ROOT / "analysis/study_cards.json").read_text(encoding="utf-8"))
 FEEDBACK = ("labelClarity", "sortDifficulty", "concentration", "timeAmount", "cardQuantity")
 GROUPS = {"E": [["home", "居家家電"], ["kitchen", "廚房家電"], ["computer", "電腦與周邊"], ["mobile", "手機與行動裝置"], ["entertainment", "影音娛樂與遊戲"]], "B": [["accounts", "帳戶與支付"], ["savings", "儲蓄與投資"], ["borrowing", "貸款與信用"], ["insurance", "保險與退休"], ["support", "安全與理財協助"]]}
@@ -47,12 +47,14 @@ def validate_payload(p):
     number = p.get("participantNo", "")
     if not isinstance(number, str) or (number and not re.fullmatch(r"P[0-9]{3,6}", number)):
         raise ValueError("invalid participantNo")
+    if p.get("materialsVersion") != "zh-TW-closed-4":
+        raise ValueError("網站已更新，請重新整理頁面後再開始")
     if p.get("arm") not in ARMS:
         raise ValueError("invalid arm")
     a = p.get("answers")
     text_keys = ("age", "gender", "education", "income", "domainE", "domainB", "crt1", "crt2",
                  "crt3", "crtSeen", "crtSeenWhich", "att1", "att2", "note")
-    if (p.get("design") != "within-domain-v1" or p.get("materialsVersion") != "zh-TW-closed-3"
+    if (p.get("design") != "within-domain-v1"
             or p.get("locale") != "zh-TW" or p.get("sortType") != "closed"
             or p.get("assignMethod") not in ("local", "server") or type(p.get("kiosk")) is not bool
             or not isinstance(p.get("client"), dict) or not isinstance(p.get("pageTimes"), dict)
@@ -162,7 +164,8 @@ class Store:
                                   "collector": q.get("collector", ""), "arm": arm, "participantNo": number})
 
     def assign(self, db, q):
-        occupied = {s["payload"]["respondent"]: s["payload"]["arm"] for s in db["submissions"]}
+        occupied = {s["payload"]["respondent"]: s["payload"]["arm"] for s in db["submissions"]
+                    if s["payload"].get("arm") in ARMS}
         cutoff = datetime.now(timezone.utc) - timedelta(hours=2)
         for a in reversed(db["assignments"]):
             if a.get("arm") in ARMS and datetime.fromisoformat(a["assignedAt"].replace("Z", "+00:00")) > cutoff:
@@ -194,18 +197,25 @@ def stats(submissions):
     variants = dict.fromkeys(VARIANTS, 0)
     collectors = dict.fromkeys(COLLECTORS, 0)
     arms = dict.fromkeys(ARMS, 0)
-    valid = 0
+    valid = legacy = 0
+    last_submission = None
     for entry in submissions:
         p = entry["payload"]
+        if p.get("arm") not in ARMS:
+            legacy += 1
+            continue
+        last_submission = entry["receivedAt"]
         arms[p["arm"]] += 1
         for r in p["sorts"]:
-            variants[r["variant"]] += 1
-        collectors[p["collector"]] += 1
+            if r.get("variant") in variants:
+                variants[r["variant"]] += 1
+        if p.get("collector") in collectors:
+            collectors[p["collector"]] += 1
         a = p["answers"]
         valid += a.get("att1") == "Salad" and a.get("att2") == "30"
-    return {"ok": True, "total": len(submissions), "valid": valid, "byVariant": variants,
+    return {"ok": True, "total": len(submissions) - legacy, "legacy": legacy, "valid": valid, "byVariant": variants,
             "byCollector": collectors, "byArm": arms, "updatedAt": timestamp(),
-            "lastSubmissionAt": submissions[-1]["receivedAt"] if submissions else None}
+            "lastSubmissionAt": last_submission}
 
 
 class Handler(SimpleHTTPRequestHandler):

@@ -14,9 +14,9 @@
 | 動作 | 方法 | 說明 |
 |---|---|---|
 | `?action=ping` | GET | 健康檢查 |
-| `?action=assign&respondent=…` | GET | 平衡分派 E50／E30／B50／B30（已完成＋2 小時內已分派人數最少者） |
+| `?action=assign&respondent=…` | GET | 平衡分派 E30-B18、B18-E30、E18-B30、B30-E18（已完成＋2 小時內已分派人數最少者） |
 | `POST {action:"submit", payload}` | POST（`text/plain`） | 寫入一位受試者；同一 respondent 重送不會重複 |
-| `?action=stats` | GET | 公開彙總人數（依組別、依實驗主持人） |
+| `?action=stats` | GET | 現行設計的總數、有效人數及各組與主持人人數；舊組別的提交筆數另列於 `legacy` |
 | `?action=export` | GET | 公開匿名匯出，**不需金鑰**；已移除自由文字（`answers.note`、`answers.crtSeenWhich`）與瀏覽器資訊（`client`） |
 
 GitHub Actions 每小時呼叫 `export` 重跑分析，不需任何 secret。

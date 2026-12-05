@@ -13,7 +13,7 @@ test('Apps Script 將兩輪資料寫入各領域欄位，長 JSON 可完整還�
   const headers=JSON.parse(vm.runInContext('JSON.stringify(HEADERS)',ctx));
   const decks=JSON.parse(vm.runInContext('JSON.stringify(STUDY_CARDS)',ctx));
   assert.deepEqual(decks,{E:M.studyCards.E,B:M.studyCards.B});
-  const arm='B20-E35', sorts=L.createSorts(arm,decks);
+  const arm='B18-E30', sorts=L.createSorts(arm,decks);
   for(const r of sorts){
     r.feedback=Object.fromEntries(M.feedback.map(([key])=>[key,r.order+1]));
     const group={...M.categories[r.domain][0],categoryId:1};
@@ -45,8 +45,8 @@ test('Apps Script 將兩輪資料寫入各領域欄位，長 JSON 可完整還�
   assert.equal(row[index('E_cardQuantity')],3);
   assert.equal(row[index('bfExtra')],9);
   assert.deepEqual(JSON.parse(row.slice(index('payloadJson')).join('')),p);
-  assert.equal(rows('results').length,55);
-  assert.deepEqual(rows('results')[0].slice(0,4),['r','P001','B20',sorts[0].cardsShown[0]]);
-  assert.equal(rows('interactions')[1][1],'E35');
+  assert.equal(rows('results').length,48);
+  assert.deepEqual(rows('results')[0].slice(0,4),['r','P001','B18',sorts[0].cardsShown[0]]);
+  assert.equal(rows('interactions')[1][1],'E30');
   assert.equal(rows('assignments')[0][3],arm);
 });

@@ -25,7 +25,7 @@ test('研究卡逐一對照 JSON，四種分派組各從兩領域抽出指定張
     assert.equal(new Set(rounds.map(r=>r.domain)).size,2);
     for(const r of rounds){
       const size=Number(r.variant.slice(1));
-      assert.equal(decks[r.domain].length,35);
+      assert.equal(decks[r.domain].length,30);
       assert.equal(r.cardsShown.length,size);
       assert.equal(new Set(r.cardsShown).size,size);
       assert.ok(r.cardsShown.every(card=>decks[r.domain].includes(card)));

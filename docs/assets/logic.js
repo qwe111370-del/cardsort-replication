@@ -1,6 +1,6 @@
 (() => {
-  const variants = ['E35','E20','B35','B20'];
-  const arms = ['E35-B20','B20-E35','E20-B35','B35-E20'];
+  const variants = ['E30','E18','B30','B18'];
+  const arms = ['E30-B18','B18-E30','E18-B30','B30-E18'];
   const pages = ['welcome','initial','instructions','sort1','feedback1','sort2','feedback2','final'];
   const answerKeys = ['age','gender','education','income','domainE','domainB','crt1','crt2','crt3','crtSeen','crtSeenWhich','att1',...Array.from({length:15},(_,i) => 'bf'+(i+1)),'att2','note'];
   function scores(a) {
@@ -33,7 +33,7 @@
     });
     return {respondent:s.respondent,participantNo:s.participantNo || '',collector:s.collector,arm:s.arm,
       assignMethod:s.assignMethod,design:'within-domain-v1',sortType:'closed',locale:'zh-TW',
-      materialsVersion:'zh-TW-closed-3',startedAt:s.startedAt,totalTime:seconds(s.startedAt,s.finishedAt),
+      materialsVersion:'zh-TW-closed-4',startedAt:s.startedAt,totalTime:seconds(s.startedAt,s.finishedAt),
       pageTimes:{...s.pageTimes},answers,sorts,client,kiosk};
   }
   const logic={arms,variants,pages,scores,sample,payload,seconds,createSorts};

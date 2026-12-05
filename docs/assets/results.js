@@ -178,7 +178,7 @@ function render(d, source) {
   byId("which").replaceChildren();
   variants.forEach(v=>{add(byId("which"),"option",titles[v]).value=v;});
   byId("question").textContent="從 "+roles.E.full.slice(1)+" 張減至 "+roles.E.subset.slice(1)+" 張，參與者的分類結構有多相似？";
-  byId("live-method").hidden=m.design!=="within-domain-35-20";
+  byId("live-method").hidden=m.design!=="within-domain-30-18";
   for(const id of ["comparisons","detail","heatmaps","splits","themes","audit"]) byId(id).replaceChildren();
   byId("source").classList.toggle("paper",source==="paper");
   byId("source").textContent=source==="paper"?"論文原始資料 · 驗證用":"本次收集";
