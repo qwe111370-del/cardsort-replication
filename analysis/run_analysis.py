@@ -36,11 +36,14 @@ def main():
     parser.add_argument("--file", type=Path)
     parser.add_argument("--out", type=Path, default=ROOT.parent / "docs/results/results.json")
     parser.add_argument("--quick", action="store_true")
+    parser.add_argument("--exclude-attention", action="store_true",
+                        help="敏感度分析：排除注意力檢查未通過者（論文主分析未排除）")
     parser.add_argument("--uncoded-out", type=Path, default=ROOT / "output/uncoded_labels.csv")
     args = parser.parse_args()
     if args.source == "file" and args.file is None:
         parser.error("--source file 需要 --file")
-    report = analyze(load(args.source, args.file), args.source, args.quick, args.uncoded_out)
+    report = analyze(load(args.source, args.file), args.source, args.quick, args.uncoded_out,
+                     exclude_attention=args.exclude_attention)
     write_report(args.out, report)
     print(json.dumps({"meta": report["meta"], "rq1": report["rq1"]}, ensure_ascii=False))
 

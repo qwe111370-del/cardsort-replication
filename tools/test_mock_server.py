@@ -83,9 +83,12 @@ class MockTests(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=4) as pool:
             responses = list(pool.map(self.submit, [p] * 4))
         self.assertCountEqual([r["duplicate"] for r in responses], [False, True, True, True])
-        self.assertEqual(self.get("export", key="devkey")["submissions"], [p])
-        self.assertEqual(self.get("export", key="incorrect"), {"ok": False, "error": "unauthorized"})
-        self.assertFalse(self.get("export")["ok"])
+        # 公開匯出不需金鑰，且去除自由文字作答與 client
+        exported = self.get("export")["submissions"]
+        self.assertEqual(len(exported), 1)
+        self.assertNotIn("note", exported[0]["answers"])
+        self.assertNotIn("client", exported[0])
+        self.assertEqual(exported[0]["sort"], p["sort"])
 
     def test_stats_use_answers(self):
         self.assertIsNone(self.get("stats")["lastSubmissionAt"])
@@ -102,7 +105,8 @@ class MockTests(unittest.TestCase):
         self.assertEqual(s["byCollector"], {"ran": 1, "lian": 1, "wang": 0, "tseng": 0, "other": 0})
         self.assertEqual(s["byCollectorVariant"]["lian"]["B50"], 1)
         self.assertTrue(s["lastSubmissionAt"])
-        self.assertEqual(self.get("export", key="devkey")["submissions"], people)
+        self.assertEqual([x["respondent"] for x in self.get("export")["submissions"]],
+                         [x["respondent"] for x in people])
 
     def test_validation(self):
         for changes in [{"collector": "bad"}, {"variant": "E40"}, {"respondent": ""},

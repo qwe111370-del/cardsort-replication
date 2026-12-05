@@ -80,7 +80,7 @@ class Store:
             if action == "stats":
                 return stats(submissions)
             if action == "export":
-                return {"ok": True, "submissions": [s["payload"] for s in submissions]}
+                return {"ok": True, "submissions": [sanitize(s["payload"]) for s in submissions]}
             duplicate = any(s["payload"]["respondent"] == p["respondent"] for s in submissions)
             if not duplicate:
                 submissions.append({"receivedAt": timestamp(), "payload": p})
@@ -104,6 +104,16 @@ class Store:
                                       "collector": q["collector"], "variant": variant})
             self.save(db)
         return {"ok": True, "variant": variant, "counts": counts}
+
+
+# 公開匯出（不需金鑰）：去除自由文字作答與瀏覽器資訊，只留分析所需的匿名欄位
+PRIVATE_ANSWERS = ("note", "crtSeenWhich")
+
+
+def sanitize(p):
+    out = {k: v for k, v in p.items() if k != "client"}
+    out["answers"] = {k: v for k, v in p.get("answers", {}).items() if k not in PRIVATE_ANSWERS}
+    return out
 
 
 def stats(submissions):
@@ -154,8 +164,6 @@ class Handler(SimpleHTTPRequestHandler):
         action = q.get("action")
         if action == "ping":
             return self.reply({"ok": True, "version": "1.0.0"})
-        if action == "export" and not secrets.compare_digest(q.get("key", "").encode(), self.server.key.encode()):
-            return self.reply({"ok": False, "error": "unauthorized"})
         if action not in ("assign", "stats", "export"):
             return self.reply({"ok": False, "error": "unknown action"})
         if action == "assign":

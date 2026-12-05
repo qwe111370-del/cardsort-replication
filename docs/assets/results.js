@@ -158,7 +158,7 @@ function render(d) {
   const m=d.meta;
   byId("source").textContent={ "paper-demo":"論文資料示範",api:"本次收集 · API",file:"本次匯入 · JSON" }[m.dataSource];
   add(byId("source"),"small","更新於 "+new Date(m.generatedAt).toLocaleString("zh-TW"));
-  byId("sample").textContent="納入 "+Object.values(m.n).reduce((a,b)=>a+b,0)+" 人，注意力檢查排除 "+m.excluded+" 人，重複 "+m.duplicates+" 筆。"+variants.map(v=>v+"（n = "+m.n[v]+"）").join("、");
+  byId("sample").textContent="納入 "+Object.values(m.n).reduce((a,b)=>a+b,0)+" 人（依論文原作全數納入；注意力檢查未通過 "+(m.attentionFailed??0)+" 人"+(m.excludeAttention?"，已排除 "+m.excluded+" 人":"")+"），重複 "+m.duplicates+" 筆。"+variants.map(v=>v+"（n = "+m.n[v]+"）").join("、");
   comparisons(d);heatmaps(d);sampleChart(d);
   for(const v of variants){
     const box=panel(byId("splits"),titles[v]);
@@ -175,7 +175,7 @@ function render(d) {
   if(d.publishedMatrixCheck){
     const audit=byId("audit");
     add(audit,"h3","論文附錄矩陣核對");
-    add(audit,"p","原研究各情境保留 40 人。原附錄矩陣的 Pearson 值可用來核對論文 r；上方主分析則使用通過兩題注意力檢查者與 Spearman 相關。");
+    add(audit,"p","原研究各情境保留 40 人（含注意力檢查未過者），以 scikit-bio mantel 預設的 Pearson 相關比較矩陣；本站主分析依此作法。下表為原附錄矩陣的核對值。");
     table(audit,["卡片集","Pearson","Spearman","AMI"],Object.entries(d.publishedMatrixCheck).map(([k,v])=>[k,number(v.pearson),number(v.spearman),number(v.ami)]));
   }
 }

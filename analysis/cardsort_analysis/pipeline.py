@@ -61,8 +61,8 @@ def halves(people, parts, repeats, rng):
     return output
 
 
-def analyze(frames, source, quick=False, uncoded=ROOT / "output/uncoded_labels.csv"):
-    people, sorts, meta = screen(*frames)
+def analyze(frames, source, quick=False, uncoded=ROOT / "output/uncoded_labels.csv", exclude_attention=False):
+    people, sorts, meta = screen(*frames, exclude_attention=exclude_attention)
     repeats, permutations = (1, 1) if quick else (20, 999)
     rng = np.random.default_rng(SEED)
     groups, parts, vectors, matrices, clusterings = {}, {}, {}, {}, {}

@@ -49,7 +49,7 @@
       headline('Card sorting study','卡片分類研究')+'<div class="meta">◷ &nbsp;20 minutes <span>·</span> Anonymous study</div>'+
       M.welcome.map(p=>pair(...p)).join('')+'</div></article>'+
       '<form class="panel consent" id="entry"><h2>Informed consent</h2>'+zh('知情同意')+
-      '<p lang="zh-Hant">本研究採匿名方式，不收集姓名與聯絡方式，約需 20 分鐘。你可隨時退出。資料僅供「認知人因」課程第 9 組復現研究分析，彙總結果會公開於網站。</p>'+
+      '<p lang="zh-Hant">本研究採匿名方式，不收集姓名與聯絡方式，約需 20 分鐘。你可隨時退出。資料供「認知人因」課程第 9 組復現研究分析；彙總結果與匿名作答資料（不含文字意見）會公開於網站，供研究復現使用。</p>'+
       '<label class="agree"><input type="checkbox" id="agree" required '+(s.consent?'checked':'')+'><span>我已滿 18 歲並同意參加<small>I am 18 or older and agree to participate</small></span></label>'+
       button('Begin study →','開始研究','begin')+'</form></div>';
     const form=view.querySelector('form');

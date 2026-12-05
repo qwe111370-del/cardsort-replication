@@ -8,3 +8,4 @@ __pycache__/
 /analysis/output/*
 !/analysis/output/.gitkeep
 .pytest_cache/
+/backend/script_project.json

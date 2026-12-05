@@ -1,4 +1,3 @@
-const EXPORT_KEY = '__EXPORT_KEY__';
 const VARIANTS = ['E50', 'E30', 'B50', 'B30'];
 const COLLECTORS = ['ran', 'lian', 'tseng', 'wang', 'other'];
 const MAX_BYTES = 1024 * 1024;
@@ -66,9 +65,8 @@ function doGet(e) {
         validateIdentity(q, true);
         return withDatabase(id => assign(id, q));
       case 'stats': return withDatabase(stats);
-      case 'export':
-        if (EXPORT_KEY === '__EXPORT_KEY__' || q.key !== EXPORT_KEY) throw new InputError('unauthorized');
-        return withDatabase(exportData);
+      // 公開匯出（不需金鑰）：只含匿名欄位，已去除自由文字作答與瀏覽器資訊
+      case 'export': return withDatabase(exportData);
       default: throw new InputError('unknown action');
     }
   });
@@ -233,6 +231,16 @@ function stats(id) {
     lastSubmissionAt, updatedAt: new Date().toISOString()};
 }
 
+const PRIVATE_ANSWERS = ['note', 'crtSeenWhich'];
+
+function sanitize(p) {
+  const out = Object.assign({}, p);
+  delete out.client;
+  out.answers = Object.assign({}, p.answers);
+  PRIVATE_ANSWERS.forEach(k => delete out.answers[k]);
+  return out;
+}
+
 function exportData(id) {
   const total = readRows(id, 'submissions!B2:B').length;
   const submissions = [];
@@ -240,7 +248,7 @@ function exportData(id) {
   for (let start = 2; start < total + 2; start += 8) {
     const end = Math.min(start + 7, total + 1);
     for (const row of readRows(id, 'submissions!' + start + ':' + end)) {
-      submissions.push(JSON.parse(row.slice(HEADERS.submissions.length - 1).join('')));
+      submissions.push(sanitize(JSON.parse(row.slice(HEADERS.submissions.length - 1).join(''))));
     }
   }
   return {ok: true, submissions};

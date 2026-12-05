@@ -31,8 +31,12 @@ def test_payload_scoring_and_exclusion():
     assert len(rows) == 90 and people.crt.tolist() == [2]*3
     assert people.loc[0,["bfExtra","bfAgree","bfConsc","bfNegEmo","bfOpenMind"]].tolist() == [8,8,10,8,8]
     assert rows.iloc[1].order == 2
-    valid, sorts, meta = screen(people, rows)
-    assert meta == {"received":3,"excluded":2,"duplicates":0}
+    # 預設依論文原作全數納入，只回報未通過人數
+    kept, sorts, meta = screen(people, rows)
+    assert meta == {"received":3,"excluded":0,"duplicates":0,"attentionFailed":2,"excludeAttention":False}
+    assert kept.respondent.tolist() == ["id1","id2","id3"]
+    valid, sorts, meta = screen(people, rows, exclude_attention=True)
+    assert meta["excluded"] == 2
     assert valid.respondent.tolist() == ["id1"] and set(sorts.respondent) == {"id1"}
 
 
@@ -79,11 +83,10 @@ def test_export_contract(monkeypatch):
 
     def fetch(url, params, timeout):
         assert url == "https://example.invalid/export"
-        assert params == {"action": "export", "key": "test-only"}
+        assert params == {"action": "export"}  # 公開匯出不需金鑰
         return Reply()
 
     monkeypatch.setenv("CARDSORT_API_URL", "https://example.invalid/export")
-    monkeypatch.setenv("CARDSORT_EXPORT_KEY", "test-only")
     monkeypatch.setattr("cardsort_analysis.data.requests.get", fetch)
     people, sorts = load("api")
     assert len(people) == 1 and len(sorts) == 30
@@ -129,9 +132,10 @@ def test_cli_paper(tmp_path):
                     "--uncoded-out",str(tmp_path/"uncoded.csv")],check=True)
     report = json.loads(dest.read_text("utf8"))
     assert report["meta"]["dataSource"] == "paper-demo"
-    assert report["meta"]["n"] == {"E50":36,"E30":40,"B50":38,"B30":40}
-    for d,published,screened in [("E",.93,.890747),("B",.78,.667904)]:
+    assert report["meta"]["n"] == {"E50":40,"E30":40,"B50":40,"B30":40}
+    for d,published in [("E",.932833),("B",.782868)]:
         assert report["publishedMatrixCheck"][d]["pearson"] == pytest.approx(published,abs=.02)
-        assert report["rq1"][d]["r"] == pytest.approx(screened,abs=.00001)
+        # 與原作 skbio mantel（Pearson）輸出一致
+        assert report["rq1"][d]["r"] == pytest.approx(published,abs=.0005)
     assert report["rq2"]["E50"]["within"]["curve"][-1]["r"] == pytest.approx(1)
     assert report["rq2"]["B30"]["between"]["curve"][-1]["r"] == pytest.approx(report["rq1"]["B"]["r"])

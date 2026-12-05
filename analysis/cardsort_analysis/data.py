@@ -1,6 +1,7 @@
 """資料讀取、去重與注意力篩選。"""
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -51,6 +52,15 @@ def payload_frames(items):
     return pd.DataFrame(people, columns=PERSON), pd.DataFrame(sorts, columns=SORT)
 
 
+def api_url():
+    """API 網址：優先用環境變數，否則讀網站設定 docs/config.js 的 apiUrl。"""
+    if os.environ.get("CARDSORT_API_URL"):
+        return os.environ["CARDSORT_API_URL"].strip()
+    config = ROOT.parent / "docs" / "config.js"
+    match = re.search(r"apiUrl\s*:\s*['\"]([^'\"]*)['\"]", config.read_text(encoding="utf-8")) if config.exists() else None
+    return match.group(1).strip() if match else ""
+
+
 def load(source, path=None):
     if source == "paper":
         frames = [pd.read_csv(REF / f"{name}.csv", index_col=0) for name in ("respondents", "results")]
@@ -59,9 +69,12 @@ def load(source, path=None):
             frame["respondent"] = frame.variant + "/" + frame.respondent.astype(str)
         return frames
     if source == "api":
+        url = api_url()
+        if not url:
+            raise ValueError("尚未設定 API 網址（docs/config.js 的 apiUrl 或環境變數 CARDSORT_API_URL）")
         try:
-            response = requests.get(os.environ["CARDSORT_API_URL"], params={
-                "action": "export", "key": os.environ["CARDSORT_EXPORT_KEY"]}, timeout=(10, 120))
+            # 公開匯出端點不需金鑰（後端已去除自由文字與瀏覽器資訊）
+            response = requests.get(url, params={"action": "export"}, timeout=(10, 120))
             response.raise_for_status()
             data = response.json()
         except requests.RequestException:
@@ -85,8 +98,13 @@ def load(source, path=None):
     return payload_frames(good)
 
 
-def screen(people, sorts):
+def screen(people, sorts, exclude_attention=False):
+    # 按論文原作：主分析納入全部受試者（原始資料中 6 位注意力檢查未過者仍在 n=40 內），
+    # 只回報未通過人數；需要時可用 --exclude-attention 做敏感度分析。
     unique = people.drop_duplicates("respondent")
-    valid = unique[unique.att1.eq("Salad") & unique.att2.astype(str).eq("30")]
-    return (valid.reset_index(drop=True), sorts[sorts.respondent.isin(valid.respondent)].copy(),
-            {"received": len(people), "duplicates": len(people)-len(unique), "excluded": len(unique)-len(valid)})
+    passed = unique.att1.eq("Salad") & unique.att2.astype(str).eq("30")
+    kept = unique[passed] if exclude_attention else unique
+    return (kept.reset_index(drop=True), sorts[sorts.respondent.isin(kept.respondent)].copy(),
+            {"received": len(people), "duplicates": len(people)-len(unique),
+             "attentionFailed": int((~passed).sum()), "excluded": len(unique)-len(kept),
+             "excludeAttention": bool(exclude_attention)})
