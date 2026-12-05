@@ -1,7 +1,23 @@
 "use strict";
 const byId = id => document.getElementById(id);
-const variants = ["E50", "E30", "B50", "B30"];
-const titles = { E50:"電商 · 完整 50 張", E30:"電商 · 子集 30 張", B50:"銀行 · 完整 50 張", B30:"銀行 · 子集 30 張" };
+const query = new URL(location.href).searchParams;
+const preview = query.get("file");
+const domainNames = {E:"電商", B:"銀行"};
+
+function layout(meta) {
+  const variants = meta.variants ?? Object.keys(meta.n);
+  const roles = meta.roles ?? Object.fromEntries(Object.keys(domainNames).map(domain => {
+    const [full, subset] = variants.filter(v => v.startsWith(domain)).sort((a,b) => +b.slice(1)-a.slice(1));
+    return [domain, {full, subset}];
+  }));
+  const titles = meta.variantTitles ?? Object.fromEntries(variants.map(v => [
+    v, domainNames[v[0]]+" · "+(v===roles[v[0]].full?"完整":"子集")+" "+v.slice(1)+" 張"
+  ]));
+  return {variants, roles, titles};
+}
+function participants(meta) {
+  return meta.participants ?? Object.values(meta.n).reduce((a,b)=>a+b,0);
+}
 const fields = { time:"分類時間（秒）", categories:"類別數", labelClarity:"標籤清晰度", sortDifficulty:"分類容易度",
   concentration:"維持專注", timeAmount:"時間感受", cardQuantity:"卡片數量感受",
   bfExtra:"外向性", bfAgree:"親和性", bfConsc:"盡責性", bfNegEmo:"負向情緒", bfOpenMind:"開放性", crt:"認知反思",
@@ -49,14 +65,15 @@ function comparisons(d) {
   const box = byId("detail");
   add(box,"h3","論文基準與分析結果");
   table(box,["情境","指標","論文基準","分析值"],d.comparison.map(x=>{
+    const v = x.currentVariant ?? x.scope;
     let current = number(x.current);
     if (x.current == null) {
       const entry = x.metric==="time"?d.basic[x.scope[0]].time:
-        x.metric==="withinR90"?d.rq2[x.scope]:d.rq1[x.scope];
+        x.metric==="withinR90"?d.rq2[v]:d.rq1[x.scope];
       current = entry?.required ? lack(entry.required) : x.metric==="withinR90"?"未達門檻":current;
-      if (x.metric==="themes" && d.themes[x.scope].required) current = lack(d.themes[x.scope].required);
+      if (x.metric==="themes" && d.themes[v].required) current = lack(d.themes[v].required);
     }
-    return [x.scope,fields[x.metric],number(x.paper),current];
+    return [x.paperVariant && x.paperVariant!==v ? x.paperVariant+" → "+v : v,fields[x.metric],number(x.paper),current];
   }));
   for (const domain of ["E","B"]) {
     add(box,"h3",(domain==="E"?"電商":"銀行")+" · 基本差異");
@@ -65,31 +82,32 @@ function comparisons(d) {
   }
 }
 
-function heatmaps(d) {
+function heatmaps(d, {variants, titles}) {
   for (const v of variants) {
     const box = panel(byId("heatmaps"), titles[v]);
     const {cards,similarity} = d.matrices[v];
     if(d.matrices[v].required){add(box,"p",lack(d.matrices[v].required));continue;}
     const canvas = add(box,"canvas");
-    canvas.width=canvas.height=300;
+    const size=cards.length;
+    canvas.width=canvas.height=size;
     canvas.tabIndex=0;
     canvas.setAttribute("aria-label", titles[v]+"相似度矩陣，可用方向鍵選擇卡對");
     const ctx=canvas.getContext("2d");
-    for(let y=0;y<50;y++) for(let x=0;x<50;x++) {
+    for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
       const t=similarity[y][x]/100;
       ctx.fillStyle="rgb("+[240-173*t,242-186*t,252-50*t].map(Math.round).join(",")+")";
-      ctx.fillRect(x*6,y*6,6,6);
+      ctx.fillRect(x,y,1,1);
     }
     let x=0,y=1;
     const info=add(box,"p",null,"readout");
     info.setAttribute("aria-live","polite");
     const show=()=>{info.textContent=cards[y]+" × "+cards[x]+" · "+number(similarity[y][x],1)+"%";};
     show();
-    const bound=k=>Math.min(49,Math.max(0,k));
+    const bound=k=>Math.min(size-1,Math.max(0,k));
     const point=e=>{
       const rect=canvas.getBoundingClientRect();
-      x=bound(Math.floor(50*(e.clientX-rect.left)/rect.width));
-      y=bound(Math.floor(50*(e.clientY-rect.top)/rect.height));
+      x=bound(Math.floor(size*(e.clientX-rect.left)/rect.width));
+      y=bound(Math.floor(size*(e.clientY-rect.top)/rect.height));
       show();
     };
     canvas.onpointermove=canvas.onpointerdown=point;
@@ -100,12 +118,12 @@ function heatmaps(d) {
   }
 }
 
-function sampleChart(d) {
+function sampleChart(d, {titles, roles}) {
   const select=byId("which"), target=byId("target"), box=byId("curve");
   function draw() {
     box.replaceChildren();
     const v=select.value;
-    target.options[1].disabled=v.endsWith("50");
+    target.options[1].disabled=v===roles[v[0]].full;
     if(target.selectedOptions[0].disabled) target.value="within";
     const data=d.rq2[v][target.value] || d.rq2[v];
     if(data.required){add(box,"p",lack(data.required));return;}
@@ -155,12 +173,18 @@ function sampleChart(d) {
 
 function render(d, source) {
   const m=d.meta;
+  const design=layout(m);
+  const {variants, titles, roles}=design;
+  byId("which").replaceChildren();
+  variants.forEach(v=>{add(byId("which"),"option",titles[v]).value=v;});
+  byId("question").textContent="從 "+roles.E.full.slice(1)+" 張減至 "+roles.E.subset.slice(1)+" 張，參與者的分類結構有多相似？";
+  byId("live-method").hidden=m.design!=="within-domain-35-20";
   for(const id of ["comparisons","detail","heatmaps","splits","themes","audit"]) byId(id).replaceChildren();
   byId("source").classList.toggle("paper",source==="paper");
   byId("source").textContent=source==="paper"?"論文原始資料 · 驗證用":"本次收集";
   add(byId("source"),"small","更新於 "+new Date(m.generatedAt).toLocaleString("zh-TW"));
-  byId("sample").textContent="納入 "+Object.values(m.n).reduce((a,b)=>a+b,0)+" 人（依論文原作全數納入；注意力檢查未通過 "+(m.attentionFailed??0)+" 人"+(m.excludeAttention?"，已排除 "+m.excluded+" 人":"")+"），重複 "+m.duplicates+" 筆。"+variants.map(v=>v+"（n = "+m.n[v]+"）").join("、");
-  comparisons(d);heatmaps(d);sampleChart(d);
+  byId("sample").textContent="納入 "+participants(m)+" 人（依論文原作全數納入；注意力檢查未通過 "+(m.attentionFailed??0)+" 人"+(m.excludeAttention?"，已排除 "+m.excluded+" 人":"")+"），重複 "+m.duplicates+" 筆。"+variants.map(v=>v+"（n = "+m.n[v]+"）").join("、");
+  comparisons(d);heatmaps(d,design);sampleChart(d,design);
   for(const v of variants){
     const box=panel(byId("splits"),titles[v]);
     table(box,["特質","低／高組人數","高低組 r","隨機平均 r"],Object.entries({...d.rq3[v],crt:d.rq4[v]}).map(([key,val])=>
@@ -193,18 +217,20 @@ async function progress(){
     const stats=await res.json();
     if(!res.ok||!stats.ok)throw Error();
     box.replaceChildren();
-    add(box,"h3","已完成 "+stats.total+" / 160 人　·　有效 "+stats.valid+" 人");
+    add(box,"h3","已完成 "+stats.total+" / 25 人　·　有效 "+stats.valid+" 人");
     const grid=add(box,"div",null,"grid four");
-    for(const v of variants){
-      const label=add(grid,"label",v+"　"+(stats.byVariant[v]??0)+" / 40");
-      const bar=add(label,"progress");bar.max=40;bar.value=stats.byVariant[v]??0;
+    for(const v of Object.keys(stats.byVariant)){
+      const label=add(grid,"label",v+"　"+(stats.byVariant[v]??0)+" / 13");
+      const bar=add(label,"progress");bar.max=13;bar.value=stats.byVariant[v]??0;
     }
   }catch{box.textContent="暫時無法取得收集進度。";}
 }
-progress();
-if(window.CARDSORT_CONFIG?.apiUrl)setInterval(progress,30000);
+if(!preview && query.get("source")!=="paper" && window.CARDSORT_CONFIG?.apiUrl){
+  progress();
+  setInterval(progress,30000);
+}
 const sourceButtons=document.querySelectorAll(".segments button");
-const files={live:"results/results.json",paper:"results/paper.json"};
+const files={live:"results/"+(preview && /^[A-Za-z0-9_-]+\.json$/.test(preview)?preview:"results.json"),paper:"results/paper.json"};
 let selectionVersion=0;
 let liveVersion=0;
 
@@ -217,9 +243,9 @@ async function load(source){
 async function loadLive(){
   const version=++liveVersion;
   const data=await load("live");
-  const counts=variants.map(v=>data.meta.n[v]);
-  const total=counts.reduce((sum,n)=>sum+n,0);
-  const ready=total>=16 && counts.every(n=>n>=4);
+  const counts=layout(data.meta).variants.map(v=>data.meta.n[v]);
+  const total=participants(data.meta);
+  const ready=counts.length===4 && counts.every(n=>n>=4);
   if(version===liveVersion){
     const note=byId("source-note");
     note.hidden=ready;
@@ -255,7 +281,6 @@ async function selectSource(source, updateUrl=false){
   }
 }
 
-variants.forEach(v=>{add(byId("which"),"option",titles[v]).value=v;});
 for(const button of sourceButtons) button.onclick=()=>selectSource(button.dataset.source,true);
 const requested=new URL(location.href).searchParams.get("source");
 if(requested==="paper") loadLive().catch(()=>{}); // 更新收集人數說明，獨立於論文資料載入。

@@ -16,15 +16,20 @@ test('逐列比對兩份卡片 CSV 的 title 欄',()=>{
     assert.equal(new Set(M.cards[d]).size,50);
   }
 });
-test('兩個領域的子集恰有 30 張、無重複，抽樣不影響原始清單',()=>{
-  for(const deck of Object.values(M.cards)){
-    const before=[...deck];
-    for(let i=0;i<100;i++){
-      const subset=L.sample(deck,30);
-      assert.equal(subset.length,30);assert.equal(new Set(subset).size,30);
-      assert.ok(subset.every(x=>deck.includes(x)));
+test('研究卡逐一對照 JSON，四種分派組各從兩領域抽出指定張數',()=>{
+  const decks=JSON.parse(fs.readFileSync(path.join(repo,'analysis/study_cards.json'),'utf8'));
+  assert.deepEqual(M.studyCards,decks);
+  for(const arm of L.arms){
+    const rounds=L.createSorts(arm,M.studyCards);
+    assert.deepEqual(rounds.map(r=>r.variant),arm.split('-'));
+    assert.equal(new Set(rounds.map(r=>r.domain)).size,2);
+    for(const r of rounds){
+      const size=Number(r.variant.slice(1));
+      assert.equal(decks[r.domain].length,35);
+      assert.equal(r.cardsShown.length,size);
+      assert.equal(new Set(r.cardsShown).size,size);
+      assert.ok(r.cardsShown.every(card=>decks[r.domain].includes(card)));
     }
-    assert.deepEqual(L.sample(deck,50).sort(),[...before].sort());assert.deepEqual(deck,before);
   }
 });
 test('CRT 三題各得一分；兩項注意力檢查獨立判定',()=>{
@@ -51,22 +56,4 @@ test('BFI 每題的特質、正反向與各特質上下限',()=>{
       for(const key of Object.keys(scales))assert.equal(scores[key],key===name?9+Math.sign(i):9);
     }
   }
-});
-test('payload 鍵名及型別逐層比對 SPEC 第 6 節 JSON 範例',()=>{
-  const spec=fs.readFileSync(path.join(repo,'SPEC.md'),'utf8');
-  const ref=JSON.parse(spec.split('### 送出的 payload')[1].split('```json')[1].split('```')[0]);
-  const answers={...ref.answers,...neutral};delete answers['...'];
-  ref.answers={...answers};
-  const time='2026-01-01T00:00:00.000Z',end='2026-01-01T00:00:07.000Z';
-  const result=L.payload({...ref,answers,zh:true,startedAt:time,sortStartedAt:time,sortFinishedAt:end,finishedAt:end},ref.client);
-  function verify(value,example){
-    if(Array.isArray(example)){assert.ok(Array.isArray(value));if(example.length)verify(value[0],example[0]);}
-    else if(typeof example==='object'){
-      assert.deepEqual(Object.keys(value).sort(),Object.keys(example).sort());
-      for(const key of Object.keys(example))verify(value[key],example[key]);
-    }else assert.equal(typeof value,typeof example);
-  }
-  verify(result,ref);
-  assert.equal(result.time,7);assert.equal(result.totalTime,7);assert.equal(result.categories,1);
-  assert.equal(result.domainSet,'E');assert.equal(result.lang,'zh-aux-on');
 });

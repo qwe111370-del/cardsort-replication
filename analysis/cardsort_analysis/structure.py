@@ -5,19 +5,19 @@ from sklearn.cluster import KMeans
 from sklearn.manifold import MDS
 from sklearn.metrics import adjusted_mutual_info_score
 
-UPPER = np.triu_indices(50, 1)
+from scipy.spatial.distance import squareform
 
 
 def contributions(people, sorts, names):
     ids = {who: i for i, who in enumerate(people.respondent)}
     positions = {name: i for i, name in enumerate(names)}
-    membership = np.full((len(ids), 50), -1)
+    membership = np.full((len(ids), len(names)), -1)
     for row in sorts.itertuples():
         p, c = ids[row.respondent], positions[row.card]
         if membership[p, c] != -1:
             raise ValueError("同一張卡出現兩次")
         membership[p, c] = int(row.categoryId)
-    left, right = (membership[:, col] for col in UPPER)
+    left, right = (membership[:, col] for col in np.triu_indices(len(names), 1))
     seen = (left >= 0) & (right >= 0)
     return np.stack([seen & (left == right), seen], axis=1)
 
@@ -28,14 +28,12 @@ def similarity(counts):
 
 
 def square(vector):
-    matrix = np.zeros((50, 50))
-    matrix[UPPER] = vector
-    return matrix + matrix.T
+    return squareform(vector)
 
 
 def bmm(vector):
     weights = square(vector)
-    groups = [[i] for i in range(50)]
+    groups = [[i] for i in range(len(weights))]
     while len(groups) > 1:
         np.fill_diagonal(weights, -1)
         i, j = np.unravel_index(weights.argmax(), weights.shape)
@@ -83,10 +81,11 @@ def mantel(first, second, rng, permutations, progress):
         return None, None
     observed = float(a @ b)
     ranked = square(b)
+    upper = np.triu_indices(len(ranked), 1)
     extreme = 0
     for _ in range(permutations):
-        perm = rng.permutation(50)
-        sample = ranked[perm[UPPER[0]], perm[UPPER[1]]]
+        perm = rng.permutation(len(ranked))
+        sample = ranked[perm[upper[0]], perm[upper[1]]]
         extreme += abs(a @ sample) >= abs(observed)-1e-14
         progress.update()
     return observed, float((extreme+1)/(permutations+1))

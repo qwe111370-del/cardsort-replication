@@ -74,7 +74,7 @@ ol{gap:3px}li{flex-direction:column;text-align:center;font-size:10px;gap:4px;lin
 @media (max-width:720px){.share-single{grid-template-columns:1fr}}
 
 .meta{display:block}.card-label{min-width:0;white-space:normal;overflow-wrap:anywhere}
-#steps ol{grid-template-columns:repeat(6,minmax(0,1fr))}#steps li span{min-width:0;overflow-wrap:anywhere}
+#steps ol{grid-template-columns:repeat(7,minmax(0,1fr))}#steps li span{min-width:0;overflow-wrap:anywhere}
 
 .participant{border-radius:999px;background:#eeedff;color:#403aa1;font-size:13px;font-weight:650;padding:5px 12px}
 .canvas{max-height:74vh;overflow-y:auto;grid-template-columns:repeat(3,minmax(0,1fr));background:#f1f2f8;border-style:solid}
@@ -97,3 +97,8 @@ button.destination{border:0;background:transparent;padding:6px 2px}
   .selection{top:auto;bottom:8px;font-size:14px}
   .board{padding-bottom:68px}
 }
+
+#practice{width:100%;margin-top:10px}
+
+.progress-row.count-only{grid-template-columns:1fr auto}
+.copyrow + label{display:block;margin-top:16px}

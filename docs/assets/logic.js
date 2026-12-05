@@ -1,7 +1,8 @@
 (() => {
-  const variants = ['E50','E30','B50','B30'];
-  const pages = ['welcome','initial','instructions','sort','final'];
-  const answerKeys = ['age','gender','education','income','domain','crt1','crt2','crt3','crtSeen','crtSeenWhich','att1','labelClarity','sortDifficulty','concentration','timeAmount','cardQuantity',...Array.from({length:15},(_,i) => 'bf'+(i+1)),'att2','note'];
+  const variants = ['E35','E20','B35','B20'];
+  const arms = ['E35-B20','B20-E35','E20-B35','B35-E20'];
+  const pages = ['welcome','initial','instructions','sort1','feedback1','sort2','feedback2','final'];
+  const answerKeys = ['age','gender','education','income','domainE','domainB','crt1','crt2','crt3','crtSeen','crtSeenWhich','att1',...Array.from({length:15},(_,i) => 'bf'+(i+1)),'att2','note'];
   function scores(a) {
     const bf = i => i < 0 ? 6 - a['bf'+(-i)] : a['bf'+i];
     const sum = (...ids) => ids.reduce((n,id) => n+bf(id),0);
@@ -18,15 +19,24 @@
     return shuffled.slice(0,count);
   }
   const seconds = (start,end) => Math.max(0,Math.round((Date.parse(end)-Date.parse(start))/1000));
-  function payload(s,client) {
-    const answers = Object.fromEntries(answerKeys.map(k => [k,s.answers[k] ?? '']));
-    return {schema:1,respondent:s.respondent,collector:s.collector,variant:s.variant,domainSet:s.variant[0],
-      assignMethod:s.assignMethod,lang:s.zh?'zh-aux-on':'zh-aux-off',startedAt:s.startedAt,sortStartedAt:s.sortStartedAt,
-      sortFinishedAt:s.sortFinishedAt,finishedAt:s.finishedAt,time:seconds(s.sortStartedAt,s.sortFinishedAt),
-      totalTime:seconds(s.startedAt,s.finishedAt),pageTimes:{...s.pageTimes},categories:s.sort.length,
-      answers,scores:scores(answers),cardsShown:[...s.cardsShown],sort:s.sort,interactions:s.interactions,client};
+  function createSorts(arm,decks) {
+    return arm.split('-').map((variant,index)=>({
+      variant,domain:variant[0],order:index+1,cardsShown:sample(decks[variant[0]],Number(variant.slice(1))),
+      sort:[],interactions:[],feedback:{},time:0
+    }));
   }
-  const logic={variants,pages,scores,sample,payload,seconds};
+  function payload(s,client,kiosk) {
+    const answers=Object.fromEntries(answerKeys.map(k=>[k,s.answers[k] ?? '']));
+    const sorts=s.sorts.map(({order,domain,variant,cardsShown,time,sort,interactions,feedback})=>{
+      const used=sort.filter(g=>g.cards.length);
+      return {order,domain,variant,cardsShown,time,categories:used.length,sort:used,interactions,feedback};
+    });
+    return {respondent:s.respondent,participantNo:s.participantNo || '',collector:s.collector,arm:s.arm,
+      assignMethod:s.assignMethod,design:'within-domain-v1',sortType:'closed',locale:'zh-TW',
+      materialsVersion:'zh-TW-closed-2',startedAt:s.startedAt,totalTime:seconds(s.startedAt,s.finishedAt),
+      pageTimes:{...s.pageTimes},answers,sorts,client,kiosk};
+  }
+  const logic={arms,variants,pages,scores,sample,payload,seconds,createSorts};
   if(typeof module!=='undefined') module.exports=logic;
   else window.Logic=logic;
 })();

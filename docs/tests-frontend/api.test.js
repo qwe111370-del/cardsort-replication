@@ -43,13 +43,13 @@ test('分派請求、錯誤回應的備援與示範模式資料隔離',async()=>
   const {api}=fixture('/api',async(url)=>{
     assert.equal(url.searchParams.get('action'),'assign');assert.equal(url.searchParams.get('collector'),'ran');
     assert.equal(url.searchParams.get('respondent'),'r1');
-    return success({variant:good?'B30':'invalid'});
+    return success({arm:good?'B20-E35':'invalid'});
   });
-  assert.equal((await api.assign('ran','r1')).variant,'B30');good=false;
-  assert.equal((await api.assign('ran','r1')).assignMethod,'random-fallback');
+  assert.equal((await api.assign('ran','r1')).arm,'B20-E35');good=false;
+  assert.equal((await api.assign('ran','r1')).assignMethod,'local');
   let calls=0;
   const demo=fixture('',async()=>{calls++;throw Error();});
-  assert.ok(logic.variants.includes((await demo.api.assign('other','r2')).variant));
+  assert.ok(logic.arms.includes((await demo.api.assign('other','r2')).arm));
   demo.api.retain({respondent:'r2'});demo.api.recover();
   assert.equal(calls,0);assert.ok([...demo.values.keys()][0].includes('demo:'));
 });

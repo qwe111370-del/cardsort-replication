@@ -9,3 +9,4 @@ __pycache__/
 !/analysis/output/.gitkeep
 .pytest_cache/
 /backend/script_project.json
+/.playwright-mcp/

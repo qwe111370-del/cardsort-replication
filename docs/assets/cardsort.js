@@ -1,11 +1,7 @@
 const ClosedSort = {
   groups(domain) {
     return Materials.categories[domain].map((item,i)=>({...item,categoryId:i+1,cards:[]}));
-  },
-  payload(state,client) {
-    const sort=state.sort.filter(group=>group.cards.length);
-    return {...Logic.payload({...state,sort},client),lang:'zh-TW',locale:'zh-TW',
-      materialsVersion:'zh-TW-closed-1',sortType:'closed',participantNo:state.participantNo || ''};
+
   }
 };
 if(typeof module!=='undefined') module.exports=ClosedSort;
@@ -15,7 +11,7 @@ else window.mountSort = function(root,s,save,finish) {
   const owner=card=>s.sort.find(g=>g.cards.some(x=>x.card===card));
   const left=s.cardsShown.filter(card=>!owner(card));
   let selected=null, moving=null, suppressClickUntil=0, showIssues=false;
-  root.innerHTML=headline('卡片分類')+
+  root.innerHTML=(s.order===2?'<p>接下來是第二組卡片，主題是'+Materials.domainNames[s.domain]+'。</p>':'')+headline('卡片分類 '+s.order+'／2 · '+Materials.domainNames[s.domain])+
     '<div class="boardbar"><span>拖曳卡片，或先點卡片再點類別。</span>'+button('完成分類','finish')+'</div>'+
     '<div id="issues" role="alert"></div><div class="board"></div>'+
     '<div class="selection" hidden><span></span><button type="button">取消</button></div><div class="sr-only" role="status" aria-live="polite"></div>';
@@ -61,7 +57,7 @@ else window.mountSort = function(root,s,save,finish) {
     if(from && from!==to) from.cards.forEach((x,i)=>x.order=i+1);
     const name=to?.name || '待分類';
     s.interactions.push({t:Math.max(0,Date.now()-Date.parse(s.sortStartedAt)),type:'move',card,
-      from:from?.categoryId ?? 'bank',to:to?.categoryId ?? 'bank',categoryId:to?.categoryId ?? null,name});
+      from:from?.key ?? 'bank',to:to?.key ?? 'bank',categoryId:to?.categoryId ?? null,name});
     select(continuous?(left.find(c=>c!==card) || left[0] || null):null,label(card)+'已放入'+name+'。');
     const b=cards.get(card);
     b.classList.remove('landed');void b.offsetWidth;b.classList.add('landed');

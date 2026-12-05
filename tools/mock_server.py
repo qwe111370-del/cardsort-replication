@@ -15,7 +15,11 @@ from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "tools/mock_data/db.json"
-VARIANTS = ("E50", "E30", "B50", "B30")
+VARIANTS = ("E35", "E20", "B35", "B20")
+ARMS = ("E35-B20", "B20-E35", "E20-B35", "B35-E20")
+STUDY_CARDS = json.loads((ROOT / "analysis/study_cards.json").read_text(encoding="utf-8"))
+FEEDBACK = ("labelClarity", "sortDifficulty", "concentration", "timeAmount", "cardQuantity")
+GROUPS = {"E": [["home", "居家生活"], ["kitchen", "廚房家電"], ["computer", "電腦與周邊"], ["phone", "手機與穿戴裝置"], ["av", "影音娛樂"], ["gaming", "電玩遊戲"], ["camera", "攝影器材"], ["personal", "個人護理"], ["climate", "空調與冷暖"], ["other", "其他／不確定"]], "B": [["accounts", "帳戶與卡片"], ["payments", "付款與轉帳"], ["savings", "儲蓄與存款"], ["investments", "投資理財"], ["borrowing", "貸款與信用"], ["mortgages", "房屋貸款"], ["insurance", "保險"], ["pensions", "退休規劃"], ["security", "安全與隱私"], ["support", "協助與理財教育"], ["other", "其他／不確定"]]}
 COLLECTORS = ("ran", "lian", "tseng", "wang", "other")
 MAX_BYTES = 1024 * 1024
 
@@ -43,18 +47,64 @@ def validate_payload(p):
     number = p.get("participantNo", "")
     if not isinstance(number, str) or (number and not re.fullmatch(r"P[0-9]{3,6}", number)):
         raise ValueError("invalid participantNo")
-    if p.get("variant") not in VARIANTS:
-        raise ValueError("invalid variant")
-    if not isinstance(p.get("answers"), dict) or not isinstance(p.get("sort"), list):
+    if p.get("arm") not in ARMS:
+        raise ValueError("invalid arm")
+    a = p.get("answers")
+    text_keys = ("age", "gender", "education", "income", "domainE", "domainB", "crt1", "crt2",
+                 "crt3", "crtSeen", "crtSeenWhich", "att1", "att2", "note")
+    if (p.get("design") != "within-domain-v1" or p.get("materialsVersion") != "zh-TW-closed-2"
+            or p.get("locale") != "zh-TW" or p.get("sortType") != "closed"
+            or p.get("assignMethod") not in ("local", "server") or type(p.get("kiosk")) is not bool
+            or not isinstance(p.get("client"), dict) or not isinstance(p.get("pageTimes"), dict)
+            or not all(duration(t) for t in p["pageTimes"].values()) or not duration(p.get("totalTime"))
+            or not isinstance(a, dict) or not all(isinstance(a.get(k), str) for k in text_keys)
+            or not all(rating(a.get(f"bf{i}")) for i in range(1, 16))):
         raise ValueError("invalid payload")
-    if any(isinstance(p["answers"].get(key), (dict, list)) for key in ("att1", "att2")):
-        raise ValueError("invalid payload")
-    for group in p["sort"]:
-        if (not isinstance(group, dict) or not isinstance(group.get("cards"), list)
-                or not all(isinstance(card, dict) for card in group["cards"])):
-            raise ValueError("invalid payload")
-    if not isinstance(p.get("interactions"), list) or not all(isinstance(i, dict) for i in p["interactions"]):
-        raise ValueError("invalid payload")
+    try:
+        datetime.fromisoformat(str(p.get("startedAt")).replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError("invalid payload") from None
+    if not isinstance(p.get("sorts"), list) or len(p["sorts"]) != 2:
+        raise ValueError("invalid sorts")
+    for index, variant in enumerate(p["arm"].split("-"), 1):
+        validate_sort(p["sorts"][index-1], index, variant)
+
+
+def duration(value):
+    return type(value) in (float, int) and value >= 0 and value % 1 == 0
+
+
+def rating(value):
+    return duration(value) and 1 <= value <= 5
+
+
+def validate_sort(r, index, variant):
+    domain, size = variant[0], int(variant[1:])
+    if (not isinstance(r, dict) or r.get("variant") != variant or r.get("domain") != domain
+            or not duration(r.get("order")) or r["order"] != index or not duration(r.get("time"))
+            or not isinstance(r.get("cardsShown"), list) or len(r["cardsShown"]) != size
+            or not all(c in STUDY_CARDS[domain] for c in r["cardsShown"]) or len(set(r["cardsShown"])) != size
+            or not isinstance(r.get("feedback"), dict) or not all(rating(r["feedback"].get(k)) for k in FEEDBACK)
+            or not isinstance(r.get("interactions"), list) or not all(isinstance(e, dict) for e in r["interactions"])
+            or not isinstance(r.get("sort"), list) or not duration(r.get("categories"))
+            or r["categories"] != len(r["sort"])):
+        raise ValueError("invalid sorts")
+    seen, groups = set(), set()
+    for g in r["sort"]:
+        if not isinstance(g, dict) or not duration(g.get("categoryId")) or not 1 <= g["categoryId"] <= len(GROUPS[domain]):
+            raise ValueError("invalid sorts")
+        key, name = GROUPS[domain][int(g["categoryId"])-1]
+        if (g.get("key") != key or g.get("name") != name or key in groups
+                or not isinstance(g.get("cards"), list) or not g["cards"]):
+            raise ValueError("invalid sorts")
+        groups.add(key)
+        for position, item in enumerate(g["cards"], 1):
+            if (not isinstance(item, dict) or not duration(item.get("order")) or item["order"] != position
+                    or item.get("card") not in r["cardsShown"] or item["card"] in seen):
+                raise ValueError("invalid sorts")
+            seen.add(item["card"])
+    if len(seen) != size:
+        raise ValueError("invalid sorts")
 
 
 class Store:
@@ -92,7 +142,7 @@ class Store:
                             "participantNo": original["participantNo"]}
             number = self.number_for(db, respondent)
             if not any(a["respondent"] == respondent for a in db["assignments"]):
-                self.record_assignment(db, p, p["variant"], number)
+                self.record_assignment(db, p, p["arm"], number)
             p["participantNo"] = number
             submissions.append({"receivedAt": timestamp(), "payload": p})
             self.save(db)
@@ -107,27 +157,27 @@ class Store:
         return people.get(respondent, f"P{len(people)+1:03d}")
 
     @staticmethod
-    def record_assignment(db, q, variant, number):
+    def record_assignment(db, q, arm, number):
         db["assignments"].append({"assignedAt": timestamp(), "respondent": q["respondent"],
-                                  "collector": q.get("collector", ""), "variant": variant, "participantNo": number})
+                                  "collector": q.get("collector", ""), "arm": arm, "participantNo": number})
 
     def assign(self, db, q):
-        occupied = {s["payload"]["respondent"]: s["payload"]["variant"] for s in db["submissions"]}
+        occupied = {s["payload"]["respondent"]: s["payload"]["arm"] for s in db["submissions"]}
         cutoff = datetime.now(timezone.utc) - timedelta(hours=2)
         for a in reversed(db["assignments"]):
-            if datetime.fromisoformat(a["assignedAt"].replace("Z", "+00:00")) > cutoff:
-                occupied.setdefault(a["respondent"], a["variant"])
-        counts = dict.fromkeys(VARIANTS, 0)
-        for variant in occupied.values():
-            counts[variant] += 1
+            if a.get("arm") in ARMS and datetime.fromisoformat(a["assignedAt"].replace("Z", "+00:00")) > cutoff:
+                occupied.setdefault(a["respondent"], a["arm"])
+        counts = dict.fromkeys(ARMS, 0)
+        for arm in occupied.values():
+            counts[arm] += 1
         number = self.number_for(db, q["respondent"])
-        variant = occupied.get(q["respondent"])
-        if variant is None:
+        arm = occupied.get(q["respondent"])
+        if arm is None:
             minimum = min(counts.values())
-            variant = random.choice([v for v in VARIANTS if counts[v] == minimum])
-            self.record_assignment(db, q, variant, number)
+            arm = random.choice([v for v in ARMS if counts[v] == minimum])
+            self.record_assignment(db, q, arm, number)
             self.save(db)
-        return {"ok": True, "variant": variant, "counts": counts, "participantNo": number}
+        return {"ok": True, "arm": arm, "counts": counts, "participantNo": number}
 
 
 # 公開匯出（不需金鑰）：去除自由文字作答與瀏覽器資訊，只留分析所需的匿名欄位
@@ -143,17 +193,18 @@ def sanitize(p):
 def stats(submissions):
     variants = dict.fromkeys(VARIANTS, 0)
     collectors = dict.fromkeys(COLLECTORS, 0)
-    cross = {c: variants.copy() for c in COLLECTORS}
+    arms = dict.fromkeys(ARMS, 0)
     valid = 0
     for entry in submissions:
         p = entry["payload"]
-        variants[p["variant"]] += 1
+        arms[p["arm"]] += 1
+        for r in p["sorts"]:
+            variants[r["variant"]] += 1
         collectors[p["collector"]] += 1
-        cross[p["collector"]][p["variant"]] += 1
         a = p["answers"]
         valid += a.get("att1") == "Salad" and a.get("att2") == "30"
     return {"ok": True, "total": len(submissions), "valid": valid, "byVariant": variants,
-            "byCollector": collectors, "byCollectorVariant": cross, "updatedAt": timestamp(),
+            "byCollector": collectors, "byArm": arms, "updatedAt": timestamp(),
             "lastSubmissionAt": submissions[-1]["receivedAt"] if submissions else None}
 
 

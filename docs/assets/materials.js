@@ -223,8 +223,8 @@
     'NT$700,000–999,999','NT$1,000,000–1,499,999','NT$1,500,000 or more'
   ];
   const domains = {
-    E: question('domain','How often do you visit e-commerce websites selling electronics?','你多久瀏覽一次販售電子產品的電商網站？',frequency,freqZh),
-    B: question('domain','How often do you visit your bank’s website or other banks’ websites for personal or business use?','你多久因私人或業務需求瀏覽自己或其他銀行的網站？',frequency,freqZh)
+    E: question('domainE','How often do you visit e-commerce websites selling electronics?','你多久瀏覽一次販售電子產品的電商網站？',frequency,freqZh),
+    B: question('domainB','How often do you visit your bank’s website or other banks’ websites for personal or business use?','你多久因私人或業務需求瀏覽自己或其他銀行的網站？',frequency,freqZh)
   };
   const crt = [
     question('crt1','A bat and a ball cost £1.10 in total. The bat costs £1.00 more than the ball. How much does the ball cost?','球棒和球合計 110 元，球棒比球貴 100 元，球多少錢？',['5 pence','10 pence','9 pence','1 pence'],['5 元','10 元','9 元','1 元']),
@@ -253,7 +253,7 @@
     ['查看卡片與類別','左側是待分類的卡片，右側是研究團隊預先設定的類別。在手機上，卡片清單位於類別上方。'],
     ['放入適合的類別','將卡片拖到你覺得最適合的類別，或先點卡片再點類別。點選放置後，會自動選取下一張待分類卡片。'],
     ['隨時調整','你可以在類別間移動卡片，也可以放回待分類區。不確定時，請放入「其他／不確定」。'],
-    ['完成分類','每張卡片都要有歸屬，類別可以留空。全部放完後，按「完成分類」進入最終問卷。']
+    ['完成分類','每張卡片都要有歸屬，類別可以留空。全部放完後，按「完成分類」填寫這次分類的感受。']
   ];
   const categories = {
     E: [
@@ -282,11 +282,16 @@
       {key: 'other', name: '其他／不確定'},
     ],
   };
-  const materials = {categories, cards, cardsZh, demo, domains, crt, which, att1, att2, feedback, big5, welcome, steps,
+  const studyCards = {
+  "_note": "本次復現（台灣、封閉式、受試者內領域設計）使用的卡片：每個領域從論文 50 張中選出 35 張，平均分布到各預設類別，並移除英國特有的金融產品。完整組看全部 35 張，子集組隨機看其中 20 張。前端 docs/assets/materials.js 的 studyCards 必須與此檔一致。",
+  "E": ["Air Conditioners", "Air Purifiers", "Cameras", "Chargers", "Coffee Makers", "Computer Mice", "Desktop Computers", "Dishwashers", "Drones", "Electric Kettles", "Electric Toothbrushes", "Fans", "Fridges", "Gaming Consoles", "Hair Dryers", "Headphones", "Irons", "Keyboards", "Laptops", "Microwave Ovens", "Monitors", "Musical Instruments", "Ovens", "PC Games", "Printers", "Radios", "Shavers", "Smart Watches", "Smartphones", "Speakers", "Tablets", "Televisions", "Vacuum Cleaners", "VR Headsets", "Washing Machines"],
+  "B": ["Account Statements", "Bonds", "Budgeting Tools and Resources", "Car Insurance Renewal", "Cardless Cash Withdrawal", "Claims", "Credit Score", "Current Accounts", "Daily Savings", "Data and Privacy Control", "Debit Cards", "Debt Management Services", "Financial Assistance", "Fixed Deposit", "Fixed-rate Credit Card", "Fraud Alerts and Monitoring", "Fund Performance", "Google/Apple Pay", "Interest Rates", "International Payments", "Investment Accounts", "Life Insurance Coverage", "Mobile Banking App", "Mortgage Calculator", "Mortgage Rates", "Online Purchases", "Overdraft Protection", "Personal Loan Calculator", "Personal Pension", "Personalised Financial Advice", "Retirement Planning Calculator", "Rewards Programme", "Savings Options", "Stock Trading and Shares", "Travel Insurance"]
+};
+  const materials = {domainNames:{E:"電商網站",B:"銀行網站"}, studyCards, categories, cards, cardsZh, demo, domains, crt, which, att1, att2, feedback, big5, welcome, steps,
     scale: ['Disagree strongly','Disagree a little','Neutral; no opinion','Agree a little','Agree strongly'],
     scaleZh: ['非常不同意','有些不同意','中立；無意見','有些同意','非常同意'],
     note: question('note',"Is there anything else you'd like to tell us regarding this study?",'關於本研究，你還有什麼想告訴我們的嗎？'),
-    collectors: {ran:'冉云豪',lian:'連顥哲',tseng:'曾孟薰',wang:'王浩宇'}};
+    collectors: {ran:'冉云豪',lian:'連顥哲',tseng:'曾孟薰',wang:'王浩宇',other:'其他'}};
   if (typeof module !== 'undefined') module.exports = materials;
   else window.Materials = materials;
 })();

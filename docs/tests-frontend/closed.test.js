@@ -21,12 +21,18 @@ for(const [domain,keys] of Object.entries({
   });
 }
 test('封閉式資料保留原名與固定類別序號，只計入使用的類別',()=>{
-  const sort=closed.groups('E');
-  sort[1].cards.push({card:'Juicers',order:1});
-  const p=closed.payload({variant:'E30',sort,answers:{},cardsShown:['Juicers'],participantNo:'P007'}, {});
-  assert.deepEqual(p.sort,[{categoryId:2,name:'廚房家電',key:'kitchen',cards:[{card:'Juicers',order:1}]}]);
-  assert.equal(p.categories,1);
-  assert.equal(p.materialsVersion,'zh-TW-closed-1');
+  const sorts=Logic.createSorts('E35-B20',Materials.studyCards);
+  for(const r of sorts){
+    r.sort=closed.groups(r.domain);
+    r.sort[1].cards=r.cardsShown.map((card,i)=>({card,order:i+1}));
+  }
+  const p=Logic.payload({arm:'E35-B20',sorts,answers:{},participantNo:'P007'}, {}, false);
+  for(const r of p.sorts){
+    assert.deepEqual(r.sort,[sorts[r.order-1].sort[1]]);
+    assert.equal(r.categories,1);
+  }
+  assert.equal(p.materialsVersion,'zh-TW-closed-2');
+  assert.equal(p.design,'within-domain-v1');
   assert.equal(p.sortType,'closed');
   assert.equal(p.participantNo,'P007');
 });

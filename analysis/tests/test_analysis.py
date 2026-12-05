@@ -6,71 +6,138 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cardsort_analysis.data import REF, ROOT, VARIANTS, cards, load, payload_frames, screen
+from cardsort_analysis.data import REF, ROOT, LIVE, cards, load, payload_frames, screen
 from cardsort_analysis.pipeline import analyze
 from cardsort_analysis.statistics import theme_stats
-from cardsort_analysis.structure import UPPER, bmm, contributions, similarity, square
+from cardsort_analysis.structure import bmm, contributions, similarity, square
 from run_analysis import write_report
 
 
-def payload(who, v="E30", passed=True):
-    names = cards(v[0])[:int(v[1:])]
+ARMS = ("E35-B20", "B20-E35", "E20-B35", "B35-E20")
+
+
+def payload(who, arm=ARMS[0], passed=True, seed=0):
+    rng = np.random.default_rng(seed)
     answers = dict(crt1="5 pence", crt2="100 minutes", crt3="47 days", att1="Salad" if passed else "Pizza",
-                   att2="30", labelClarity=3, sortDifficulty=4, concentration=5, timeAmount=3, cardQuantity=3,
-                   note="PRIVATE_NOTE")
+                   att2="30", domainE="weekly", domainB="monthly", note="PRIVATE_NOTE")
     answers.update({f"bf{i}": 2 for i in range(1, 16)})
-    return {"respondent": who, "variant": v, "answers": answers, "scores": {"att1Pass": True}, "time": 123,
-            "cardsShown": names, "sort": [{"categoryId": i, "name": "PRIVATE_LABEL",
-            "cards": [{"card": name, "order": j} for j, name in enumerate(names) if j%2==i]} for i in range(2)]}
+    sessions = []
+    for order, v in enumerate(arm.split("-"), 1):
+        catalog = cards(v[0], LIVE)
+        names = rng.choice(catalog, size=int(v[1:]), replace=False).tolist()
+        groups = []
+        assignments = {name: (catalog.index(name)%4 if rng.random() < .7 else int(rng.integers(4)))
+                       for name in names}
+        for i in range(4):
+            selected = [name for name in names if assignments[name] == i]
+            if selected:
+                groups.append({"categoryId": i+1, "name": "PRIVATE_LABEL", "key": f"group{i}",
+                               "cards": [{"card": name, "order": j} for j, name in enumerate(selected, 1)]})
+        sessions.append(dict(order=order, variant=v, domain=v[0], time=120+order, categories=len(groups),
+                             cardsShown=names, sort=groups, interactions=[],
+                             feedback=dict(labelClarity=order, sortDifficulty=4, concentration=5, timeAmount=3, cardQuantity=3)))
+    return dict(respondent=who, design="within-domain-v1", sortType="closed", arm=arm, sorts=sessions,
+                participantNo="", collector="other", assignMethod="local", locale="zh-TW", materialsVersion="zh-TW-closed-2",
+                startedAt="2026-12-05T10:00:00Z", totalTime=300, pageTimes={}, kiosk=False, answers=answers)
+
+
+def balanced_sample():
+    labels = {"E": [("home","居家生活"), ("kitchen","廚房家電"), ("computer","電腦與周邊"), ("phone","手機與穿戴裝置")],
+              "B": [("accounts","帳戶與卡片"), ("payments","付款與轉帳"), ("savings","儲蓄與存款"), ("investments","投資理財")]}
+    items = [payload(f"PRIVATE_ID_{i}", arm=ARMS[i%4], seed=i) for i in range(12)]
+    for item in items:
+        for session in item["sorts"]:
+            for group in session["sort"]:
+                group["key"], group["name"] = labels[session["domain"]][group["categoryId"]-1]
+    return items
 
 
 def test_payload_scoring_and_exclusion():
     items = [payload("id1"), payload("id2", passed=False), payload("id3")]
     items[2]["answers"]["att2"] = "12"
     people, rows = payload_frames(items)
-    assert len(rows) == 90 and people.crt.tolist() == [2]*3
+    assert len(rows) == 165 and people.crt.tolist() == [2]*6
     assert people.loc[0,["bfExtra","bfAgree","bfConsc","bfNegEmo","bfOpenMind"]].tolist() == [8,8,10,8,8]
     assert rows.iloc[1].order == 2
-    # 預設依論文原作全數納入，只回報未通過人數
+    assert people.domain.tolist() == ["weekly","monthly"]*3
+    assert people.labelClarity.tolist() == [1,2]*3 and people.time.tolist() == [121,122]*3
     kept, sorts, meta = screen(people, rows)
-    assert meta == {"received":3,"excluded":0,"duplicates":0,"attentionFailed":2,"excludeAttention":False}
-    assert kept.respondent.tolist() == ["id1","id2","id3"]
+    assert meta == dict(received=3, participants=3, excluded=0, duplicates=0, skipped=0, attentionFailed=2,
+                        excludeAttention=False, n=dict(E35=3,E20=0,B35=0,B20=3))
+    assert kept.originalRespondent.tolist() == ["id1","id1","id2","id2","id3","id3"]
     valid, sorts, meta = screen(people, rows, exclude_attention=True)
-    assert meta["excluded"] == 2
-    assert valid.respondent.tolist() == ["id1"] and set(sorts.respondent) == {"id1"}
+    assert meta["excluded"] == 2 and meta["participants"] == 1
+    assert valid.respondent.tolist() == ["id1#E","id1#B"] and set(sorts.respondent) == set(valid.respondent)
 
 
 def test_duplicates_and_file_envelopes(tmp_path):
-    first, retry = payload("same"), payload("same","B50")
+    first, retry = payload("same"), payload("same", ARMS[-1])
     for data in ([first,retry], {"ok":True,"submissions":[first,retry]}, first, {"payload":first}):
         path = tmp_path/"input.json"
         path.write_text(json.dumps(data))
         people, sorts, meta = screen(*load("file", path))
-        assert len(people) == 1 and len(sorts) == 30 and set(sorts.variant) == {"E30"}
+        assert len(people) == 2 and len(sorts) == 55 and set(sorts.variant) == {"E35","B20"}
         assert meta["duplicates"] == int(isinstance(data,list) or "submissions" in data)
 
 
 @pytest.mark.parametrize("count", [0,1,3])
 def test_sparse_and_private(tmp_path, count):
-    items = [payload(f"PRIVATE_ID_{v}_{i}",v) for v in VARIANTS for i in range(count)]
+    items = [payload(f"PRIVATE_ID_{arm}_{i}",arm) for arm in ARMS[::2] for i in range(count)]
     result = analyze(payload_frames(items), "file", True, tmp_path/"uncoded.csv")
-    assert result["meta"]["n"] == dict.fromkeys(VARIANTS,count)
-    assert result["rq1"]["B"]["required"] == 4 and result["rq2"]["B30"]["required"] == 4
-    assert result["rq4"]["E50"]["required"] == 4 and result["rq3"]["B50"]["bfAgree"]["required"] == 4
-    assert len(result["matrices"]["E30"]["similarity"]) == 50
+    assert result["meta"]["n"] == dict.fromkeys(LIVE.variants,count)
+    assert result["rq1"]["B"]["required"] == 4 and result["rq2"]["B20"]["required"] == 4
+    assert result["rq4"]["E35"]["required"] == 4 and result["rq3"]["B35"]["bfAgree"]["required"] == 4
+    assert len(result["matrices"]["E20"]["similarity"]) == 35
     if count < 2:
-        assert result["matrices"]["E30"]["similarity"][1][0] is None
-        assert result["themes"]["E30"]["count"] is None
+        assert result["matrices"]["E20"]["similarity"][1][0] is None
+        assert result["themes"]["E20"]["count"] is None
     assert result["uncodedLabels"] == (1 if count else 0)
     assert not any(token in json.dumps(result,allow_nan=False).lower() for token in ["private","respondent","interactions"])
+
+
+@pytest.mark.parametrize("field,value", [("variant","E20"), ("domain","E"), ("order",1),
+                                        ("time",-1), ("categories",0), ("cardsShown",[])])
+def test_bad_second_sort_is_atomic(tmp_path, field, value):
+    invalid = payload("paired")
+    invalid["sorts"][1][field] = value
+    path = tmp_path/"export.json"
+    path.write_text(json.dumps([invalid, payload("paired")]))
+    people, rows, meta = screen(*load("file",path))
+    assert meta["skipped"] == 1 and meta["duplicates"] == 0
+    assert len(people) == 2 and len(rows) == 55
+
+
+def test_balanced_export(tmp_path, capsys):
+    items = balanced_sample()
+    invalid = payload("invalid")
+    invalid["sorts"][1]["feedback"]["labelClarity"] = 0
+    path = tmp_path/"export.json"
+    path.write_text(json.dumps({"ok": True, "submissions": items+[invalid]}))
+    report = analyze(load("file",path), "file", True, tmp_path/"uncoded.csv")
+    assert "略過 1 筆" in capsys.readouterr().err
+    meta = report["meta"]
+    assert meta["participants"] == 12 and meta["n"] == dict.fromkeys(LIVE.variants,6)
+    assert meta["skipped"] == 1 and meta["variants"] == ["E35","E20","B35","B20"]
+    assert meta["design"] == "within-domain-35-20" and meta["variantTitles"]["B20"] == "銀行 · 子集 20 張"
+    for v in meta["variants"]:
+        assert np.shape(report["matrices"][v]["similarity"]) == (35,35)
+    for domain in "EB":
+        assert np.isfinite(report["rq1"][domain]["r"])
+        for role, old_size in (("full",50),("subset",30)):
+            v = meta["roles"][domain][role]
+            row = next(x for x in report["comparison"] if x["scope"] == f"{domain}-{role}" and x["metric"] == "time")
+            assert (row["paperVariant"], row["currentVariant"]) == (f"{domain}{old_size}", v)
+            assert row["current"] == report["basic"][domain]["time"][role]
+    assert report["comparison"][4]["paper"] == 633
+    assert report["uncodedLabels"] == 0 and report["themes"]["E35"]["count"] == 4
 
 
 def test_reviewed_theme_counts_people_once(tmp_path):
     _, rows = payload_frames([payload("one"),payload("two")])
     manual = tmp_path/"coding.csv"
     manual.write_text("label,theme\nprivate label,Approved\n")
-    result, pending = theme_stats(rows, tmp_path/"pending.csv", manual)
-    assert pending == 0 and result["E30"]["top"] == [{"theme":"Approved","people":2}]
+    result, pending = theme_stats(rows, tmp_path/"pending.csv", manual, design=LIVE)
+    assert pending == 0 and result["E35"]["top"] == [{"theme":"Approved","people":2}]
 
 
 def test_export_contract(monkeypatch):
@@ -89,7 +156,7 @@ def test_export_contract(monkeypatch):
     monkeypatch.setenv("CARDSORT_API_URL", "https://example.invalid/export")
     monkeypatch.setattr("cardsort_analysis.data.requests.get", fetch)
     people, sorts = load("api")
-    assert len(people) == 1 and len(sorts) == 30
+    assert len(people) == 2 and len(sorts) == 55
 
 
 def test_publish_only_changes(tmp_path):
@@ -103,7 +170,7 @@ def test_publish_only_changes(tmp_path):
 
 def test_reject_incomplete_sort():
     data = payload("incomplete")
-    data["sort"][0]["cards"].pop()
+    data["sorts"][1]["sort"][0]["cards"].pop()
     with pytest.raises(ValueError, match="出示卡片"):
         payload_frames([data])
 
@@ -119,7 +186,7 @@ def test_published_correlations_from_sorts(domain, expected):
         for i,kind in enumerate(["paired","seen"]):
             reference = pd.read_csv(REF/"matrices"/f"{kind}{v}.csv",index_col=0)
             np.testing.assert_array_equal(square(counts[i]),reference.values)
-        np.testing.assert_allclose(pd.read_csv(REF/"matrices"/f"similarity{v}.csv",index_col=0).values[UPPER],vector)
+        np.testing.assert_allclose(pd.read_csv(REF/"matrices"/f"similarity{v}.csv",index_col=0).values[np.triu_indices(len(names),1)],vector)
         reference_order = pd.read_csv(REF/"matrices"/f"C-similarity{v}.csv",index_col=0).columns.tolist()
         assert [names[i] for i in bmm(vector)] == reference_order
         vectors.append(vector)

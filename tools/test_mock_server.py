@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import ProxyHandler, Request, build_opener
 
-from mock_server import DB, MAX_BYTES, VARIANTS, create_server
+from mock_server import DB, MAX_BYTES, ARMS, FEEDBACK, GROUPS, STUDY_CARDS, create_server
 
 # 所有請求都是回送位址，直接連線可避免系統代理影響驗收。
 urlopen = build_opener(ProxyHandler({})).open
@@ -45,10 +45,26 @@ class MockTests(unittest.TestCase):
         return self.post(json.dumps({"action": "submit", "payload": p}).encode())
 
     def payload(self, **changes):
-        return {"respondent": str(uuid.uuid4()), "collector": "ran", "variant": "E30",
-                "answers": {"att1": "Salad", "att2": "30"}, "scores": {"att1Pass": False},
-                "sort": [{"categoryId": 1, "name": "=Kitchen", "cards": [{"card": "Juicers", "order": 3}]}],
-                "interactions": [{"t": 4, "type": "move", "card": "Juicers"}], **changes}
+        arm = changes.pop("arm", ARMS[0])
+        answers = dict.fromkeys(("age", "gender", "education", "income", "domainE", "domainB",
+                                "crt1", "crt2", "crt3", "crtSeen", "crtSeenWhich", "note"), "")
+        answers.update({f"bf{i}": 3 for i in range(1, 16)})
+        answers.update(att1="Salad", att2="30")
+        sorts = []
+        for order, variant in enumerate(arm.split("-"), 1):
+            domain = variant[0]
+            cards = STUDY_CARDS[domain][:int(variant[1:])]
+            key, name = GROUPS[domain][0]
+            group = {"key": key, "name": name, "categoryId": 1,
+                     "cards": [{"card": c, "order": i} for i, c in enumerate(cards, 1)]}
+            sorts.append({"variant": variant, "domain": domain, "order": order, "time": 12,
+                          "categories": 1, "cardsShown": cards, "sort": [group], "interactions": [],
+                          "feedback": dict.fromkeys(FEEDBACK, 3)})
+        return {"respondent": str(uuid.uuid4()), "collector": "ran", "arm": arm,
+                "assignMethod": "local", "locale": "zh-TW", "sortType": "closed",
+                "materialsVersion": "zh-TW-closed-2", "design": "within-domain-v1", "client": {},
+                "kiosk": False, "startedAt": "2026-12-05T00:00:00Z", "totalTime": 120, "pageTimes": {},
+                "answers": answers, "sorts": sorts, **changes}
 
     def assign(self, respondent=None):
         return self.get("assign", collector="ran", respondent=respondent or str(uuid.uuid4()))
@@ -62,9 +78,9 @@ class MockTests(unittest.TestCase):
         first_id = str(uuid.uuid4())
         first = self.assign(first_id)
         self.assertEqual(sum(first["counts"].values()), 0)
-        self.assertEqual(self.assign(first_id)["variant"], first["variant"])
-        variants = [first["variant"]] + [self.assign()["variant"] for _ in range(7)]
-        self.assertEqual(Counter(variants), dict.fromkeys(VARIANTS, 2))
+        self.assertEqual(self.assign(first_id)["arm"], first["arm"])
+        variants = [first["arm"]] + [self.assign()["arm"] for _ in range(7)]
+        self.assertEqual(Counter(variants), dict.fromkeys(ARMS, 2))
 
     def test_expiry_and_completion(self):
         p = self.payload()
@@ -73,7 +89,7 @@ class MockTests(unittest.TestCase):
         db["assignments"][0]["assignedAt"] = "2000-01-01T00:00:00.000Z"
         self.db.write_text(json.dumps(db))
         self.assertEqual(sum(self.assign()["counts"].values()), 0)
-        p["variant"] = first["variant"]
+        p = self.payload(respondent=p["respondent"], arm=first["arm"])
         self.submit(p)
         self.assertEqual(sum(self.assign(p["respondent"])["counts"].values()), 2)
 
@@ -88,22 +104,24 @@ class MockTests(unittest.TestCase):
         self.assertEqual(len(exported), 1)
         self.assertNotIn("note", exported[0]["answers"])
         self.assertNotIn("client", exported[0])
-        self.assertEqual(exported[0]["sort"], p["sort"])
+        self.assertNotIn("crtSeenWhich", exported[0]["answers"])
+        self.assertEqual(exported[0]["arm"], p["arm"])
+        self.assertEqual(exported[0]["sorts"], p["sorts"])
 
     def test_stats_use_answers(self):
         self.assertIsNone(self.get("stats")["lastSubmissionAt"])
-        people = [self.payload(), self.payload(collector="lian", variant="B50",
-                  answers={"att1": "Salad", "att2": 30}, scores={"att1Pass": True, "att2Pass": True})]
+        people = [self.payload(), self.payload(collector="lian", arm="B35-E20")]
+        people[1]["answers"]["att2"] = "12"
         for p in people:
             self.assertFalse(self.submit(p)["duplicate"])
         self.assertTrue(self.submit(people[0])["duplicate"])
         s = self.get("stats")
         self.assertEqual(set(s), {"ok", "total", "valid", "byCollector", "byVariant",
-                                   "byCollectorVariant", "lastSubmissionAt", "updatedAt"})
+                                   "byArm", "lastSubmissionAt", "updatedAt"})
         self.assertEqual((s["total"], s["valid"]), (2, 1))
-        self.assertEqual(s["byVariant"], {"E30": 1, "B50": 1, "B30": 0, "E50": 0})
+        self.assertEqual(s["byVariant"], {"E35": 1, "B35": 1, "B20": 1, "E20": 1})
         self.assertEqual(s["byCollector"], {"ran": 1, "lian": 1, "wang": 0, "tseng": 0, "other": 0})
-        self.assertEqual(s["byCollectorVariant"]["lian"]["B50"], 1)
+        self.assertEqual(s["byArm"]["B35-E20"], 1)
         self.assertTrue(s["lastSubmissionAt"])
         self.assertEqual([x["respondent"] for x in self.get("export")["submissions"]],
                          [x["respondent"] for x in people])
@@ -126,9 +144,25 @@ class MockTests(unittest.TestCase):
             self.assertEqual(self.submit(self.payload(participantNo=invalid))["error"], "invalid participantNo")
 
     def test_validation(self):
-        for changes in [{"collector": "bad"}, {"variant": "E40"}, {"respondent": ""},
-                        {"sort": [{"cards": "bad"}]}, {"interactions": [1]}]:
+        for changes in [{"collector": "bad"}, {"respondent": ""}, {"sorts": []}]:
             self.assertFalse(self.submit(self.payload(**changes))["ok"])
+        for field, value in [("order", 2), ("domain", "B"), ("variant", "E20"), ("feedback", {}),
+                             ("categories", 2), ("cardsShown", ["Irons"] * 35)]:
+            p = self.payload()
+            p["sorts"][0][field] = value
+            self.assertEqual(self.submit(p)["error"], "invalid sorts")
+        for mutation in ("unknown", "missing", "duplicate", "arm"):
+            p = self.payload()
+            r = p["sorts"][0]
+            if mutation == "unknown":
+                r["cardsShown"][0] = "outside study"
+            elif mutation == "missing":
+                r["sort"][0]["cards"].pop()
+            elif mutation == "duplicate":
+                r["sort"][0]["cards"][-1]["card"] = r["cardsShown"][0]
+            else:
+                p["arm"] = "B20-E35"
+            self.assertEqual(self.submit(p)["error"], "invalid sorts")
         self.assertFalse(self.get("assign", collector="bad", respondent="a")["ok"])
         self.assertFalse(self.post(b"bad json")["ok"])
         self.assertEqual(self.get("stats")["total"], 0)

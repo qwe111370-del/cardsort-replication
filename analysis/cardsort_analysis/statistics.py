@@ -7,20 +7,20 @@ import numpy as np
 import pandas as pd
 from scipy.stats import mannwhitneyu
 
-from .data import BASIC, REF, ROOT, VARIANTS
+from .data import BASIC, REF, ROOT, PAPER
 
 
 def insufficient(n):
     return {"status": "insufficient", "required": n}
 
 
-def basic_stats(people):
+def basic_stats(people, design):
     output = {}
     for domain in "EB":
         rows = {}
         for field in BASIC:
-            samples = [pd.to_numeric(people.loc[people.variant.eq(domain+k), field]).dropna()
-                       for k in ("50", "30")]
+            samples = [pd.to_numeric(people.loc[people.variant.eq(v), field]).dropna()
+                       for v in design.roles[domain].values()]
             a, b = map(len, samples)
             if min(a, b) < 2:
                 rows[field] = insufficient(2)
@@ -57,7 +57,7 @@ def normalize(label):
     return " ".join(map(stem, words))
 
 
-def theme_stats(sorts, output, coding=None):
+def theme_stats(sorts, output, coding=None, design=PAPER):
     reference = pd.read_csv(REF / "results.csv", usecols=["variant", "categoryEdited", "categoryStandardized"])
     dictionary = defaultdict(set)
     for row in reference.dropna().drop_duplicates().itertuples():
@@ -71,7 +71,7 @@ def theme_stats(sorts, output, coding=None):
             if row.label.strip() and row.theme.strip():
                 overrides[getattr(row, "domain", "").strip().upper(), normalize(row.label)] = row.theme.strip()
     pending = set()
-    themes = {v: defaultdict(set) for v in VARIANTS}
+    themes = {v: defaultdict(set) for v in design.variants}
     for row in sorts.drop_duplicates(["respondent", "categoryId"]).itertuples():
         label = normalize(getattr(row, "categoryEdited", row.category))
         theme = (overrides.get((row.variant[0], label)) or overrides.get(("", label))

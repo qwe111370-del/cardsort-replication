@@ -1,6 +1,6 @@
 (() => {
   const endpoint = window.CARDSORT_CONFIG.apiUrl.trim();
-  const prefix = 'cardstudy:v1:'+endpoint+':';
+  const prefix = 'cardstudy:v2:'+endpoint+':';
   const queueKey = id => prefix+'pending:'+id;
   const storage = {
     get(key){const raw=localStorage.getItem(key); return raw ? JSON.parse(raw) : null;},
@@ -25,11 +25,14 @@
   async function assign(collector,respondent) {
     if(endpoint) {
       try {
-        const {variant,participantNo}=await request({action:'assign',collector,respondent});
-        if(Logic.variants.includes(variant)) return {variant,participantNo,assignMethod:'server'};
+        const {arm,participantNo}=await request({action:'assign',collector,respondent});
+        if(Logic.arms.includes(arm)) return {arm,participantNo,assignMethod:'server'};
       } catch { /* 無法分派時改用本機均勻抽樣。 */ }
     }
-    return {variant:Logic.variants[Math.floor(Math.random()*4)],assignMethod:'random-fallback'};
+    return localAssignment();
+  }
+  function localAssignment() {
+    return {arm:Logic.arms[Math.floor(Math.random()*Logic.arms.length)],assignMethod:'local',participantNo:''};
   }
   const inFlight=new Map();
   async function deliver(payload) {
@@ -62,7 +65,7 @@
     const a=document.createElement('a'); a.href=url; a.download='cardsort-'+p.respondent+'.json'; a.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  window.StudyAPI={endpoint,prefix,storage,assign,send,recover,backup,
+  window.StudyAPI={endpoint,prefix,storage,assign,localAssignment,send,recover,backup,
     retain(p){storage.set(endpoint?queueKey(p.respondent):prefix+'demo:'+p.respondent,p);},
     stats:()=>request({action:'stats'})};
 })();
