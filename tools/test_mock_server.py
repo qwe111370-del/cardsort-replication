@@ -108,6 +108,23 @@ class MockTests(unittest.TestCase):
         self.assertEqual([x["respondent"] for x in self.get("export")["submissions"]],
                          [x["respondent"] for x in people])
 
+    def test_participant_numbers(self):
+        self.assertEqual(self.assign("first")["participantNo"], "P001")
+        self.assertEqual(self.assign("second")["participantNo"], "P002")
+        self.assertEqual(self.assign("first")["participantNo"], "P001")
+        p = self.payload(respondent="offline")
+        self.assertEqual(self.submit(p)["participantNo"], "P003")
+        receipt = self.submit(dict(p, participantNo="P099"))
+        self.assertTrue(receipt["duplicate"])
+        self.assertEqual(receipt["participantNo"], "P003")
+        self.assertEqual(self.assign("offline")["participantNo"], "P003")
+        self.assertEqual(self.submit(self.payload(participantNo=""))["participantNo"], "P004")
+        self.assertEqual(self.submit(self.payload(respondent="first"))["participantNo"], "P001")
+        self.assertEqual([p["participantNo"] for p in self.get("export")["submissions"]],
+                         ["P003", "P004", "P001"])
+        for invalid in [None, 3, "P01", "P1234567", "p001", "P００１", "P001\\n"]:
+            self.assertEqual(self.submit(self.payload(participantNo=invalid))["error"], "invalid participantNo")
+
     def test_validation(self):
         for changes in [{"collector": "bad"}, {"variant": "E40"}, {"respondent": ""},
                         {"sort": [{"cards": "bad"}]}, {"interactions": [1]}]:

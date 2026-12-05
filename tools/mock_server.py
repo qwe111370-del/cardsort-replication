@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import random
 import tempfile
 from datetime import datetime, timedelta, timezone
@@ -39,6 +40,9 @@ def validate_payload(p):
     if not isinstance(p, dict):
         raise ValueError("invalid payload")
     validate_identity(p)
+    number = p.get("participantNo", "")
+    if not isinstance(number, str) or (number and not re.fullmatch(r"P[0-9]{3,6}", number)):
+        raise ValueError("invalid participantNo")
     if p.get("variant") not in VARIANTS:
         raise ValueError("invalid variant")
     if not isinstance(p.get("answers"), dict) or not isinstance(p.get("sort"), list):
@@ -80,11 +84,32 @@ class Store:
                 return stats(submissions)
             if action == "export":
                 return {"ok": True, "submissions": [sanitize(s["payload"]) for s in submissions]}
-            duplicate = any(s["payload"]["respondent"] == p["respondent"] for s in submissions)
-            if not duplicate:
-                submissions.append({"receivedAt": timestamp(), "payload": p})
-                self.save(db)
-            return {"ok": True, "respondent": p["respondent"], "duplicate": duplicate}
+            respondent = p["respondent"]
+            for entry in submissions:
+                original = entry["payload"]
+                if original["respondent"] == respondent:
+                    return {"ok": True, "respondent": respondent, "duplicate": True,
+                            "participantNo": original["participantNo"]}
+            number = self.number_for(db, respondent)
+            if not any(a["respondent"] == respondent for a in db["assignments"]):
+                self.record_assignment(db, p, p["variant"], number)
+            p["participantNo"] = number
+            submissions.append({"receivedAt": timestamp(), "payload": p})
+            self.save(db)
+            return {"ok": True, "respondent": respondent, "duplicate": False, "participantNo": number}
+
+    @staticmethod
+    def number_for(db, respondent):
+        people = {}
+        for row in db["assignments"]:
+            if row["respondent"] not in people:
+                people[row["respondent"]] = row.get("participantNo") or f"P{len(people)+1:03d}"
+        return people.get(respondent, f"P{len(people)+1:03d}")
+
+    @staticmethod
+    def record_assignment(db, q, variant, number):
+        db["assignments"].append({"assignedAt": timestamp(), "respondent": q["respondent"],
+                                  "collector": q.get("collector", ""), "variant": variant, "participantNo": number})
 
     def assign(self, db, q):
         occupied = {s["payload"]["respondent"]: s["payload"]["variant"] for s in db["submissions"]}
@@ -95,14 +120,14 @@ class Store:
         counts = dict.fromkeys(VARIANTS, 0)
         for variant in occupied.values():
             counts[variant] += 1
+        number = self.number_for(db, q["respondent"])
         variant = occupied.get(q["respondent"])
         if variant is None:
             minimum = min(counts.values())
             variant = random.choice([v for v in VARIANTS if counts[v] == minimum])
-            db["assignments"].append({"assignedAt": timestamp(), "respondent": q["respondent"],
-                                      "collector": q["collector"], "variant": variant})
+            self.record_assignment(db, q, variant, number)
             self.save(db)
-        return {"ok": True, "variant": variant, "counts": counts}
+        return {"ok": True, "variant": variant, "counts": counts, "participantNo": number}
 
 
 # 公開匯出（不需金鑰）：去除自由文字作答與瀏覽器資訊，只留分析所需的匿名欄位

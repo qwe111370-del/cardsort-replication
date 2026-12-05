@@ -25,8 +25,8 @@
   async function assign(collector,respondent) {
     if(endpoint) {
       try {
-        const {variant}=await request({action:'assign',collector,respondent});
-        if(Logic.variants.includes(variant)) return {variant,assignMethod:'server'};
+        const {variant,participantNo}=await request({action:'assign',collector,respondent});
+        if(Logic.variants.includes(variant)) return {variant,participantNo,assignMethod:'server'};
       } catch { /* 無法分派時改用本機均勻抽樣。 */ }
     }
     return {variant:Logic.variants[Math.floor(Math.random()*4)],assignMethod:'random-fallback'};
@@ -38,7 +38,7 @@
         const receipt=await request({}, {action:'submit',payload});
         if(receipt.respondent!==payload.respondent) throw Error('Unmatched receipt');
         storage.remove(queueKey(payload.respondent));
-        return;
+        return receipt;
       } catch(error) {
         if(attempt===5 || !navigator.onLine) throw error;
         await new Promise(resolve=>setTimeout(resolve,1000*2**attempt));

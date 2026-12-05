@@ -4,7 +4,7 @@ const MAX_BYTES = 1024 * 1024;
 const CELL_LIMIT = 50000;
 const HEADERS = {
   submissions: [
-    'receivedAt', 'respondent', 'collector', 'variant', 'assignMethod', 'time', 'totalTime',
+    'receivedAt', 'respondent', 'participantNo', 'collector', 'variant', 'assignMethod', 'time', 'totalTime',
     'categories', 'age', 'gender', 'education', 'income', 'domain', 'crt1', 'crt2', 'crt3',
     'crt', 'crtSeen', 'crtSeenWhich', 'att1', 'att2', 'att1Pass', 'att2Pass', 'labelClarity',
     'sortDifficulty', 'concentration', 'timeAmount', 'cardQuantity',
@@ -14,7 +14,7 @@ const HEADERS = {
   ],
   results: ['respondent', 'card', 'category', 'categoryId', 'order', 'variant', 'collector'],
   interactions: ['respondent', 't', 'type', 'card', 'from', 'to', 'categoryId', 'name'],
-  assignments: ['assignedAt', 'respondent', 'collector', 'variant']
+  assignments: ['assignedAt', 'respondent', 'collector', 'variant', 'participantNo']
 };
 const TABLES = Object.keys(HEADERS);
 
@@ -54,6 +54,22 @@ function withDatabase(work) {
 
 function setup() {
   withDatabase(id => Logger.log('https://docs.google.com/spreadsheets/d/' + id + '/edit'));
+}
+
+function upgradeSheets() {
+  withDatabase(id => {
+    if (SpreadsheetApp.openById(id).getSheetByName('submissions').getLastRow() > 1) throw new Error('submissions 已有資料，無法更新表頭');
+    const sheets = Sheets.Spreadsheets.get(id, {fields:'sheets(properties)'}).sheets;
+    const requests = [];
+    for (const name of TABLES) {
+      const {sheetId, gridProperties} = sheets.find(sheet => sheet.properties.title === name).properties;
+      const extra = HEADERS[name].length - gridProperties.columnCount;
+      if (extra > 0) requests.push({appendDimension:{sheetId, dimension:'COLUMNS', length:extra}});
+      requests.push({updateCells:{range:{sheetId,startRowIndex:0,endRowIndex:1},
+        rows:[rowData(HEADERS[name])], fields:'userEnteredValue'}});
+    }
+    writeBatch(id, requests);
+  });
 }
 
 function doGet(e) {
@@ -96,6 +112,10 @@ function doPost(e) {
     const p = body.payload;
     if (!isObject(p)) throw new InputError('invalid payload');
     validateIdentity(p);
+    if ('participantNo' in p && p.participantNo !== '' &&
+        (typeof p.participantNo !== 'string' || !/^P\d{3,6}$/.test(p.participantNo))) {
+      throw new InputError('invalid participantNo');
+    }
     if (!VARIANTS.includes(p.variant)) throw new InputError('invalid variant');
     if (!isObject(p.answers) || [p.answers.att1, p.answers.att2].some(v => v != null && typeof v === 'object') ||
         !Array.isArray(p.sort) || !Array.isArray(p.interactions) ||
@@ -115,15 +135,26 @@ function readRows(id, range) {
   return Sheets.Spreadsheets.Values.get(id, range, {valueRenderOption: 'UNFORMATTED_VALUE'}).values || [];
 }
 
+// 舊分派列的編號欄可能空白，依 respondent 首次出現的位置還原編號。
+function numberFor(rows, respondent) {
+  const people = new Map();
+  for (const [, person, , , number] of rows) {
+    if (!people.has(person)) people.set(person, number || 'P' + String(people.size + 1).padStart(3, '0'));
+  }
+  return people.get(respondent) || 'P' + String(people.size + 1).padStart(3, '0');
+}
+
 function assign(id, q) {
   const counts = zeros(VARIANTS);
   const occupied = new Map();
-  for (const [, respondent, , variant] of readRows(id, 'submissions!A2:D')) {
+  const rows = readRows(id, 'assignments!A2:E');
+  const participantNo = numberFor(rows, q.respondent);
+  for (const [, respondent, , , variant] of readRows(id, 'submissions!A2:E')) {
     counts[variant]++;
     occupied.set(respondent, variant);
   }
   const now = new Date();
-  for (const [at, respondent, , variant] of readRows(id, 'assignments!A2:D').reverse()) {
+  for (const [at, respondent, , variant] of rows.slice().reverse()) {
     if (Date.parse(at) > now.getTime() - 7200000 && !occupied.has(respondent)) {
       counts[variant]++;
       occupied.set(respondent, variant);
@@ -134,9 +165,9 @@ function assign(id, q) {
     const minimum = Math.min(...Object.values(counts));
     const choices = VARIANTS.filter(v => counts[v] === minimum);
     variant = choices[Math.floor(Math.random() * choices.length)];
-    writeBatch(id, [appendRows('assignments', [[now.toISOString(), q.respondent, q.collector || '', variant]])]);
+    writeBatch(id, [appendRows('assignments', [[now.toISOString(), q.respondent, q.collector || '', variant, participantNo]])]);
   }
-  return {ok: true, variant, counts};
+  return {ok: true, variant, counts, participantNo};
 }
 
 // 試算表文字一律寫成字串值，保留前置等號與數字字串。
@@ -167,12 +198,18 @@ function writeBatch(id, requests) {
 
 function submit(id, p) {
   const respondent = p.respondent;
-  if (readRows(id, 'submissions!B2:B').some(row => row[0] === respondent)) {
-    return {ok: true, respondent, duplicate: true};
+  const existing = readRows(id, 'submissions!B2:C').find(row => row[0] === respondent);
+  if (existing) return {ok:true, respondent, duplicate:true, participantNo:existing[1]};
+  const assignments = readRows(id, 'assignments!A2:E');
+  const participantNo = numberFor(assignments, respondent);
+  const requests = [];
+  if (!assignments.some(row => row[1] === respondent)) {
+    requests.push(appendRows('assignments', [[new Date().toISOString(), respondent, p.collector, p.variant, participantNo]]));
   }
+  p.participantNo = participantNo;
   const a = p.answers;
   const fields = Object.assign(Object.create(null), a, {
-    respondent, collector: p.collector, variant: p.variant, receivedAt: new Date().toISOString(),
+    respondent, participantNo, collector: p.collector, variant: p.variant, receivedAt: new Date().toISOString(),
     assignMethod: p.assignMethod, time: p.time, totalTime: p.totalTime, categories: p.categories,
     att1Pass: a.att1 === 'Salad', att2Pass: a.att2 === '30'
   });
@@ -188,7 +225,6 @@ function submit(id, p) {
     row.push(chunk);
     json = json.slice(chunk.length);
   }
-  const requests = [];
   const width = readRows(id, 'submissions!1:1')[0].length;
   if (row.length > width) {
     const extra = Array.from({length: row.length - width}, (_, i) => 'payloadJson' + (width + i - headers.length + 2));
@@ -208,18 +244,18 @@ function submit(id, p) {
     [respondent, ...HEADERS.interactions.slice(1).map(h => event[h])])));
   // 三張表同批提交，任一工作表寫入失敗時可安全重送。
   writeBatch(id, requests);
-  return {ok: true, respondent, duplicate: false};
+  return {ok: true, respondent, participantNo, duplicate: false};
 }
 
 function stats(id) {
   const byVariant = zeros(VARIANTS), byCollector = zeros(COLLECTORS);
   const byCollectorVariant = Object.fromEntries(COLLECTORS.map(c => [c, zeros(VARIANTS)]));
   const ranges = Sheets.Spreadsheets.Values.batchGet(id, {
-    ranges: ['submissions!A2:D', 'submissions!T2:U'], valueRenderOption: 'UNFORMATTED_VALUE'
+    ranges: ['submissions!A2:E', 'submissions!U2:V'], valueRenderOption: 'UNFORMATTED_VALUE'
   }).valueRanges;
   const rows = ranges[0].values || [], answers = ranges[1].values || [];
   let valid = 0, lastSubmissionAt = null;
-  rows.forEach(([at, , collector, variant], i) => {
+  rows.forEach(([at, , , collector, variant], i) => {
     byVariant[variant]++;
     byCollector[collector]++;
     byCollectorVariant[collector][variant]++;

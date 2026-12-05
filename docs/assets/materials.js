@@ -130,7 +130,7 @@
     "Fixed-rate Credit Card": "固定利率信用卡",
     "Fraud Alerts and Monitoring": "詐騙警示與監控",
     "Fund Performance": "基金績效",
-    "Google/Apple Pay": "Google/Apple Pay",
+    "Google/Apple Pay": "行動支付（Google Pay／Apple Pay）",
     "Insurance Coverage Calculator": "保險額度試算",
     "Interest Rates": "利率",
     "International Payments": "跨境付款",
@@ -250,12 +250,39 @@
     ['Please answer honestly, your opinion is what matters the most. Thank you for participating.','請誠實回答，你的意見最為重要。謝謝你的參與。']
   ];
   const steps = [
-    [['Take note of the list of cards on the left.','請留意左側的卡片清單。'],['Please, split these cards into categories that feel "right" to you.','請依照你覺得合適的方式將卡片分類。'],["There's no actual right or wrong way to do it. Simply sort them by intuition.",'分類沒有對錯，請依直覺進行。']],
-    [['Drag a card from the left and drop it here. This will create a new category.','從左方拖一張卡片並放在這裡，即可建立新類別。']],
-    [['To rename a new category, click its title and type.','點選新類別的標題並輸入名稱，即可重新命名。']],
-    [['Drop more cards into a category to add more than one card into the group.','將更多卡片放入同一類別。'],['To create more categories, drag cards over empty space and drop them there.','將卡片拖放到空白處可建立更多類別。'],['Once you\'re finished, click "Finish sort" on the right. Enjoy!','完成後請點選「完成分類」。祝你分類愉快！']]
+    ['查看卡片與類別','左側是待分類的卡片，右側是研究團隊預先設定的類別。在手機上，卡片清單位於類別上方。'],
+    ['放入適合的類別','將卡片拖到你覺得最適合的類別，或先點卡片再點類別。點選放置後，會自動選取下一張待分類卡片。'],
+    ['隨時調整','你可以在類別間移動卡片，也可以放回待分類區。不確定時，請放入「其他／不確定」。'],
+    ['完成分類','每張卡片都要有歸屬，類別可以留空。全部放完後，按「完成分類」進入最終問卷。']
   ];
-  const materials = {cards, cardsZh, demo, domains, crt, which, att1, att2, feedback, big5, welcome, steps,
+  const categories = {
+    E: [
+      {key: 'home', name: '居家生活'},
+      {key: 'kitchen', name: '廚房家電'},
+      {key: 'computer', name: '電腦與周邊'},
+      {key: 'phone', name: '手機與穿戴裝置'},
+      {key: 'av', name: '影音娛樂'},
+      {key: 'gaming', name: '電玩遊戲'},
+      {key: 'camera', name: '攝影器材'},
+      {key: 'personal', name: '個人護理'},
+      {key: 'climate', name: '空調與冷暖'},
+      {key: 'other', name: '其他／不確定'},
+    ],
+    B: [
+      {key: 'accounts', name: '帳戶與卡片'},
+      {key: 'payments', name: '付款與轉帳'},
+      {key: 'savings', name: '儲蓄與存款'},
+      {key: 'investments', name: '投資理財'},
+      {key: 'borrowing', name: '貸款與信用'},
+      {key: 'mortgages', name: '房屋貸款'},
+      {key: 'insurance', name: '保險'},
+      {key: 'pensions', name: '退休規劃'},
+      {key: 'security', name: '安全與隱私'},
+      {key: 'support', name: '協助與理財教育'},
+      {key: 'other', name: '其他／不確定'},
+    ],
+  };
+  const materials = {categories, cards, cardsZh, demo, domains, crt, which, att1, att2, feedback, big5, welcome, steps,
     scale: ['Disagree strongly','Disagree a little','Neutral; no opinion','Agree a little','Agree strongly'],
     scaleZh: ['非常不同意','有些不同意','中立；無意見','有些同意','非常同意'],
     note: question('note',"Is there anything else you'd like to tell us regarding this study?",'關於本研究，你還有什麼想告訴我們的嗎？'),

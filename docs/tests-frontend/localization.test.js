@@ -8,8 +8,7 @@ for (const domain of ['E', 'B']) {
       assert.ok(Object.hasOwn(cardsZh, card), card);
       const label = cardsZh[card];
       assert.equal(label, label.trim(), card);
-      if (card === 'Google/Apple Pay') assert.equal(label, card);
-      else assert.match(label, /\p{Script=Han}/u, card);
+      assert.match(label, /\p{Script=Han}/u, card);
       return label;
     });
     assert.equal(labels.length, 50);

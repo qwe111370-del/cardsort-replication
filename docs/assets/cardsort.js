@@ -1,106 +1,116 @@
-window.mountSort = function(root,s,save,finish) {
-  const {escape:e,bilingual,headline,button}=StudyUI;
-  let showIssues=false;
-  let moving=null;
-  let suppressClickUntil=0;
-  const unplaced=()=>{
-    const placed=new Set(s.sort.flatMap(g=>g.cards.map(x=>x.card)));
-    return s.cardsShown.filter(c=>!placed.has(c));
-  };
-  const group=id=>s.sort.find(g=>g.categoryId===Number(id));
+const ClosedSort = {
+  groups(domain) {
+    return Materials.categories[domain].map((item,i)=>({...item,categoryId:i+1,cards:[]}));
+  },
+  payload(state,client) {
+    const sort=state.sort.filter(group=>group.cards.length);
+    return {...Logic.payload({...state,sort},client),lang:'zh-TW',locale:'zh-TW',
+      materialsVersion:'zh-TW-closed-1',sortType:'closed',participantNo:state.participantNo || ''};
+  }
+};
+if(typeof module!=='undefined') module.exports=ClosedSort;
+else window.mountSort = function(root,s,save,finish) {
+  const {escape:e,headline,button}=StudyUI;
+  if(!s.sort.length) {s.sort=ClosedSort.groups(s.variant[0]);save();}
   const owner=card=>s.sort.find(g=>g.cards.some(x=>x.card===card));
-  const unresolved=()=>s.sort.filter(g=>!g.name.trim());
-  const log=(type,fields)=>s.interactions.push({t:Math.max(0,Date.now()-Date.parse(s.sortStartedAt)),type,card:null,from:null,to:null,categoryId:null,name:null,...fields});
-  root.innerHTML=headline('Card sort','卡片分類')+
-    '<p class="mobile-advice">建議使用電腦或平板操作。'+StudyUI.bilingual('On a phone, tap a card to move it.','使用手機時，可點選卡片來移動。')+'</p>'+
-    '<div class="boardbar"><div>'+bilingual('Drag a card or select it to move it.','拖曳卡片，或點選卡片後選擇要移到的類別。')+'</div>'+button('Finish sort →','完成分類','finish')+'</div>'+
-    '<div role="alert" id="issues"></div><div class="board" id="board"></div><dialog id="move-dialog" aria-labelledby="move-title"></dialog>';
-  const board=root.querySelector('#board'), dialog=root.querySelector('dialog');
-  const cardLabel=card=>bilingual(card,Materials.cardsZh[card]);
-  const cardHTML=card=>'<button type="button" class="sort-card" data-card="'+e(card)+'"><span aria-hidden="true" class="grip">⠿</span><span class="card-label">'+cardLabel(card)+'</span></button>';
-  function draw() {
-    const left=unplaced(), unnamed=unresolved();
-    const scroll=board.querySelector('.bank-list')?.scrollTop || 0;
-    board.innerHTML='<section class="bank panel '+(showIssues&&left.length?'invalid':'')+'" data-target="bank"><h2>'+bilingual(left.length+' cards left','待分類（'+left.length+' 張）')+'</h2>'+'<div class="bank-list">'+left.map(cardHTML).join('')+'</div></section>'+
-      '<section class="canvas" data-target="new" aria-label="分類區">'+s.sort.map(g=>
-      '<section class="category tone'+((g.categoryId-1)%8)+(showIssues&&!g.name.trim()?' invalid':'')+'" data-target="'+g.categoryId+'"><div class="category-head"><input aria-label="類別 '+g.categoryId+' 的名稱" placeholder="為這個類別命名" data-name="'+g.categoryId+'" value="'+e(g.name)+'"><button type="button" data-delete="'+g.categoryId+'" aria-label="刪除類別 '+g.categoryId+'">×</button></div>'+g.cards.map(x=>cardHTML(x.card)).join('')+'</section>').join('')+
-      '<div class="dropzone" data-target="new"><span aria-hidden="true">＋</span>'+bilingual('Drop here to create a new category','拖放到此處以建立新類別')+'</div></section>';
-    board.querySelector('.bank-list').scrollTop=scroll;
-    const issues=root.querySelector('#issues');
-    issues.innerHTML=showIssues ? [left.length?bilingual(left.length+' cards still need a category.','還有 '+left.length+' 張卡片待分類。'):'',unnamed.length?bilingual(unnamed.length+' categories need a name.','還有 '+unnamed.length+' 個類別需要命名。'):''].filter(Boolean).join(' ') : '';
+  const left=s.cardsShown.filter(card=>!owner(card));
+  let selected=null, moving=null, suppressClickUntil=0, showIssues=false;
+  root.innerHTML=headline('卡片分類')+
+    '<div class="boardbar"><span>拖曳卡片，或先點卡片再點類別。</span>'+button('完成分類','finish')+'</div>'+
+    '<div id="issues" role="alert"></div><div class="board"></div>'+
+    '<div class="selection" hidden><span></span><button type="button">取消</button></div><div class="sr-only" role="status" aria-live="polite"></div>';
+  const board=root.querySelector('.board'), bar=root.querySelector('.selection'), live=root.querySelector('[role=status]');
+  const marker=document.createElement('div');
+  marker.className='insert-slot';
+  const label=card=>Materials.cardsZh[card];
+  const cards=new Map();
+  for(const card of s.cardsShown) {
+    const b=document.createElement('button');
+    b.type='button';b.className='sort-card';b.dataset.card=card;
+    b.innerHTML='<span class="grip" aria-hidden="true">⠿</span><span>'+e(label(card))+'</span>';
+    b.setAttribute('aria-pressed','false');cards.set(card,b);
   }
-  function focusCard(card) {
-    Array.from(board.querySelectorAll('[data-card]')).find(b=>b.dataset.card===card)?.focus({preventScroll:true});
+  function zone(id,name,cls) {
+    return '<section class="'+cls+'" data-target="'+id+'"><h2><button class="destination" type="button">'+e(name)+' <small></small></button></h2><div class="'+(id==='bank'?'bank-list':'group-list')+'"></div></section>';
   }
-  function move(card,target) {
-    const from=owner(card);
-    const origin=from?.categoryId ?? 'bank';
-    if(String(origin)===String(target)) return;
-    let to=group(target);
-    if(target==='new') {
-      to={categoryId:++s.lastCategory,name:'',cards:[]};
-      s.sort.push(to); log('create',{categoryId:to.categoryId,name:''});
-    }
+  board.innerHTML=zone('bank','待分類','bank panel')+'<div class="canvas">'+s.sort.map(g=>
+    zone(g.categoryId,g.name,'category tone'+((g.categoryId-1)%8))).join('')+'</div>';
+  const zones=new Map(Array.from(board.querySelectorAll('[data-target]'),el=>[el.dataset.target,el]));
+  for(const card of left) zones.get('bank').lastElementChild.append(cards.get(card));
+  for(const g of s.sort) for(const x of g.cards) zones.get(String(g.categoryId)).lastElementChild.append(cards.get(x.card));
+  function counts() {
+    for(const el of zones.values()) el.querySelector('small').textContent=el.lastElementChild.children.length+' 張';
+    root.querySelector('#issues').textContent=showIssues && left.length?'還有 '+left.length+' 張卡片待分類。':'';
+  }
+  function select(card,message='') {
+    if(selected) cards.get(selected).setAttribute('aria-pressed','false');
+    selected=card;
+    if(card) cards.get(card).setAttribute('aria-pressed','true');
+    bar.hidden=!card;
+    bar.firstElementChild.textContent=card?'已選取：'+label(card)+' — 點選要放入的類別':'';
+    live.textContent=message+bar.firstElementChild.textContent;
+  }
+  function move(card,target,before,continuous) {
+    const from=owner(card), to=s.sort.find(g=>String(g.categoryId)===target);
     if(from) from.cards=from.cards.filter(x=>x.card!==card);
-    if(to) to.cards.push({card,order:++s.lastOrder});
-    log('move',{card,from:origin,to:to?.categoryId??'bank',categoryId:to?.categoryId??null});
-    save(); draw();
-    const placed=Array.from(board.querySelectorAll('[data-card]')).find(b=>b.dataset.card===card);
-    placed?.classList.add('landed');
-    if(target==='new') board.querySelector('[data-name="'+to.categoryId+'"]').focus();
-    else focusCard(card);
+    else left.splice(left.indexOf(card),1);
+    const list=zones.get(target).lastElementChild;
+    list.insertBefore(cards.get(card),cards.get(before) || null);
+    if(to) to.cards=Array.from(list.children,(el,i)=>({card:el.dataset.card,order:i+1}));
+    else left.splice(Array.from(list.children).indexOf(cards.get(card)),0,card);
+    if(from && from!==to) from.cards.forEach((x,i)=>x.order=i+1);
+    const name=to?.name || '待分類';
+    s.interactions.push({t:Math.max(0,Date.now()-Date.parse(s.sortStartedAt)),type:'move',card,
+      from:from?.categoryId ?? 'bank',to:to?.categoryId ?? 'bank',categoryId:to?.categoryId ?? null,name});
+    select(continuous?(left.find(c=>c!==card) || left[0] || null):null,label(card)+'已放入'+name+'。');
+    const b=cards.get(card);
+    b.classList.remove('landed');void b.offsetWidth;b.classList.add('landed');
+    if(continuous) zones.get(target).querySelector('button').focus({preventScroll:true});
+    counts();save();
   }
-  function rename(input) {
-    const g=group(input.dataset.name);
-    if(g.name===input.value) return;
-    g.name=input.value;
-    const entry=s.interactions[Number(input.dataset.renameIndex)];
-    if(entry?.type==='rename' && entry.categoryId===g.categoryId) entry.name=g.name;
-    else {
-      log('rename',{categoryId:g.categoryId,name:g.name});
-      input.dataset.renameIndex=s.interactions.length-1;
-    }
-    save();
-    input.closest('.category').classList.toggle('invalid',showIssues&&!g.name.trim());
+  bar.querySelector('button').onclick=()=>{cards.get(selected)?.focus();select(null,'已取消選取。');};
+  function escape(ev) {
+    if(ev.key==='Escape' && selected) select(null,'已取消選取。');
   }
-  board.addEventListener('focusin',ev=>{if(ev.target.matches('[data-name]')) delete ev.target.dataset.renameIndex;});
-  board.addEventListener('input',ev=>{if(ev.target.matches('[data-name]')) rename(ev.target);});
-  function menu(card) {
-    dialog.innerHTML='<h2 id="move-title">'+bilingual('Move to…','移動到…')+'</h2><p>'+cardLabel(card)+'</p><div class="menu-items">'+
-      s.sort.map(g=>'<button data-dest="'+g.categoryId+'">'+(g.name?e(g.name):bilingual('Category '+g.categoryId,'類別 '+g.categoryId))+'</button>').join('')+
-      '<button data-dest="new">'+bilingual('＋ New category','新類別')+'</button><button data-dest="bank">'+bilingual('Unsorted cards','放回未分類')+'</button></div><button id="close-menu">'+bilingual('Cancel','取消')+'</button>';
-    dialog.onclick=ev=>{
-      const dest=ev.target.closest('[data-dest]');
-      if(!dest && !ev.target.closest('#close-menu') && ev.target!==dialog) return;
-      dialog.close(); if(dest) move(card,dest.dataset.dest);
-    };
-    dialog.showModal();
-  }
+  document.addEventListener('keydown',escape);
   board.onclick=ev=>{
     if(ev.detail && performance.now()<suppressClickUntil)return;
-    const del=ev.target.closest('[data-delete]');
-    if(del) {
-      const g=group(del.dataset.delete);
-      for(const x of g.cards) log('move',{card:x.card,from:g.categoryId,to:'bank'});
-      log('delete',{categoryId:g.categoryId,name:g.name});
-      s.sort=s.sort.filter(x=>x!==g);save();draw();
-      if(g.cards.length) focusCard(g.cards[0].card);
-      return;
-    }
-    const b=ev.target.closest('[data-card]');if(b) menu(b.dataset.card);
+    const b=ev.target.closest('[data-card]');
+    if(b) {select(selected===b.dataset.card?null:b.dataset.card,selected===b.dataset.card?'已取消選取。':'');return;}
+    const target=ev.target.closest('[data-target]');
+    if(selected && target) move(selected,target.dataset.target,null,true);
   };
   function highlight(x,y) {
     const el=document.elementFromPoint(x,y)?.closest('[data-target]');
     if(moving.target!==el) {moving.target?.classList.remove('over');el?.classList.add('over');}
     moving.target=el;
+    if(!el) {marker.remove();return;}
+    const list=el.lastElementChild;
+    const hit=document.elementFromPoint(x,y);
+    if(hit===marker) return;
+    const next=Array.from(list.querySelectorAll('[data-card]')).find(b=>{
+      const r=b.getBoundingClientRect();
+      return b!==moving.button && y<r.top+r.height/2;
+    }) || null;
+    if(marker.parentNode!==list || marker.nextElementSibling!==next) {
+      const siblings=Array.from(list.querySelectorAll('[data-card]'));
+      const tops=siblings.map(b=>b.offsetTop);
+      list.insertBefore(marker,next);
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches) siblings.forEach((b,i)=>{
+        const dy=tops[i]-b.offsetTop;
+        if(dy) b.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:130});
+      });
+    }
   }
   function scrollDrag() {
     if(!moving?.ghost) return;
     const {x,y}=moving;
-    const bank=board.querySelector('.bank-list'), bounds=bank.getBoundingClientRect();
-    if(x>=bounds.left && x<=bounds.right && y>=bounds.top && y<=bounds.bottom) {
-      if(y<bounds.top+35) bank.scrollTop-=10;
-      if(y>bounds.bottom-35) bank.scrollTop+=10;
+    for (const bank of board.querySelectorAll('.canvas,.bank-list')) {
+      const bounds=bank.getBoundingClientRect();
+      if(x>=bounds.left && x<=bounds.right && y>=bounds.top && y<=bounds.bottom) {
+        if(y<bounds.top+35) bank.scrollTop-=10;
+        if(y>bounds.bottom-35) bank.scrollTop+=10;
+      }
     }
     if(y<55) window.scrollBy(0,-12);
     if(y>innerHeight-55) window.scrollBy(0,12);
@@ -121,6 +131,8 @@ window.mountSort = function(root,s,save,finish) {
       if(Math.hypot(moving.x-moving.startX,moving.y-moving.startY)<6)return;
       moving.ghost=moving.button.cloneNode(true);
       moving.ghost.classList.add('ghost'); moving.ghost.setAttribute('aria-hidden','true');
+      moving.ghost.tabIndex=-1;
+      moving.ghost.style.width=moving.button.offsetWidth+"px";
       document.body.append(moving.ghost); moving.button.classList.add('dragging');
       moving.frame=requestAnimationFrame(scrollDrag);
     }
@@ -131,22 +143,21 @@ window.mountSort = function(root,s,save,finish) {
     if(!moving || ev.pointerId!==moving.id)return;
     const drag=moving;
     if(drag.ghost && drop)highlight(ev.clientX,ev.clientY);
+    const before=marker.nextElementSibling?.dataset.card;
+    marker.remove();
     moving=null;cancelAnimationFrame(drag.frame);
     drag.button.classList.remove('dragging');drag.target?.classList.remove('over');
     drag.ghost?.remove();
     if(drag.ghost) {
       suppressClickUntil=performance.now()+250;
-      if(drop && drag.target)move(drag.button.dataset.card,drag.target.dataset.target);
+      if(drop && drag.target)move(drag.button.dataset.card,drag.target.dataset.target,before,false);
     }
   }
   board.onpointerup=ev=>release(ev,true);
   board.onpointercancel=board.onlostpointercapture=ev=>release(ev,false);
   root.querySelector('#finish').onclick=()=>{
-    if(unplaced().length || unresolved().length){
-      showIssues=true;draw();
-      const issue=board.querySelector('.invalid');
-      issue?.scrollIntoView({block:'center'}); issue?.querySelector('input,button')?.focus({preventScroll:true});
-    } else finish();
+    if(left.length) {showIssues=true;counts();cards.get(left[0]).focus();return;}
+    document.removeEventListener('keydown',escape);finish();
   };
-  draw();
+  counts();
 };
