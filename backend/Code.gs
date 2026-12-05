@@ -1,7 +1,7 @@
 const VARIANTS = ['E35','E20','B35','B20'];
 const ARMS = ['E35-B20','B20-E35','E20-B35','B35-E20'];
 const STUDY_CARDS = {"E": ["Air Conditioners", "Air Purifiers", "Cameras", "Chargers", "Coffee Makers", "Computer Mice", "Desktop Computers", "Dishwashers", "Drones", "Electric Kettles", "Electric Toothbrushes", "Fans", "Fridges", "Gaming Consoles", "Hair Dryers", "Headphones", "Irons", "Keyboards", "Laptops", "Microwave Ovens", "Monitors", "Musical Instruments", "Ovens", "PC Games", "Printers", "Radios", "Shavers", "Smart Watches", "Smartphones", "Speakers", "Tablets", "Televisions", "Vacuum Cleaners", "VR Headsets", "Washing Machines"], "B": ["Account Statements", "Bonds", "Budgeting Tools and Resources", "Car Insurance Renewal", "Cardless Cash Withdrawal", "Claims", "Credit Score", "Current Accounts", "Daily Savings", "Data and Privacy Control", "Debit Cards", "Debt Management Services", "Financial Assistance", "Fixed Deposit", "Fixed-rate Credit Card", "Fraud Alerts and Monitoring", "Fund Performance", "Google/Apple Pay", "Interest Rates", "International Payments", "Investment Accounts", "Life Insurance Coverage", "Mobile Banking App", "Mortgage Calculator", "Mortgage Rates", "Online Purchases", "Overdraft Protection", "Personal Loan Calculator", "Personal Pension", "Personalised Financial Advice", "Retirement Planning Calculator", "Rewards Programme", "Savings Options", "Stock Trading and Shares", "Travel Insurance"]};
-const GROUPS = {"E": [["home", "居家生活"], ["kitchen", "廚房家電"], ["computer", "電腦與周邊"], ["phone", "手機與穿戴裝置"], ["av", "影音娛樂"], ["gaming", "電玩遊戲"], ["camera", "攝影器材"], ["personal", "個人護理"], ["climate", "空調與冷暖"], ["other", "其他／不確定"]], "B": [["accounts", "帳戶與卡片"], ["payments", "付款與轉帳"], ["savings", "儲蓄與存款"], ["investments", "投資理財"], ["borrowing", "貸款與信用"], ["mortgages", "房屋貸款"], ["insurance", "保險"], ["pensions", "退休規劃"], ["security", "安全與隱私"], ["support", "協助與理財教育"], ["other", "其他／不確定"]]};
+const GROUPS = {"E": [["home", "居家家電"], ["kitchen", "廚房家電"], ["computer", "電腦與周邊"], ["mobile", "手機與行動裝置"], ["entertainment", "影音娛樂與遊戲"]], "B": [["accounts", "帳戶與支付"], ["savings", "儲蓄與投資"], ["borrowing", "貸款與信用"], ["insurance", "保險與退休"], ["support", "安全與理財協助"]]};
 const FEEDBACK = ['labelClarity','sortDifficulty','concentration','timeAmount','cardQuantity'];
 const COLLECTORS = ['ran', 'lian', 'tseng', 'wang', 'other'];
 const MAX_BYTES = 1024 * 1024;
@@ -131,7 +131,7 @@ function validateStudy(p) {
   const duration=v=>Number.isInteger(v) && v>=0;
   const textKeys=['age','gender','education','income','domainE','domainB','crt1','crt2','crt3',
     'crtSeen','crtSeenWhich','att1','att2','note'];
-  if (p.design!=='within-domain-v1' || p.materialsVersion!=='zh-TW-closed-2' || p.sortType!=='closed' ||
+  if (p.design!=='within-domain-v1' || p.materialsVersion!=='zh-TW-closed-3' || p.sortType!=='closed' ||
       p.locale!=='zh-TW' || !['server','local'].includes(p.assignMethod) || typeof p.kiosk!=='boolean' ||
       !isObject(p.client) || !isObject(p.pageTimes) || !Object.values(p.pageTimes).every(duration) ||
       typeof p.startedAt!=='string' || !Number.isFinite(Date.parse(p.startedAt)) || !duration(p.totalTime) ||

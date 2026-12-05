@@ -33,7 +33,7 @@
     });
     return {respondent:s.respondent,participantNo:s.participantNo || '',collector:s.collector,arm:s.arm,
       assignMethod:s.assignMethod,design:'within-domain-v1',sortType:'closed',locale:'zh-TW',
-      materialsVersion:'zh-TW-closed-2',startedAt:s.startedAt,totalTime:seconds(s.startedAt,s.finishedAt),
+      materialsVersion:'zh-TW-closed-3',startedAt:s.startedAt,totalTime:seconds(s.startedAt,s.finishedAt),
       pageTimes:{...s.pageTimes},answers,sorts,client,kiosk};
   }
   const logic={arms,variants,pages,scores,sample,payload,seconds,createSorts};

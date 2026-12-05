@@ -37,13 +37,13 @@ def payload(who, arm=ARMS[0], passed=True, seed=0):
                              cardsShown=names, sort=groups, interactions=[],
                              feedback=dict(labelClarity=order, sortDifficulty=4, concentration=5, timeAmount=3, cardQuantity=3)))
     return dict(respondent=who, design="within-domain-v1", sortType="closed", arm=arm, sorts=sessions,
-                participantNo="", collector="other", assignMethod="local", locale="zh-TW", materialsVersion="zh-TW-closed-2",
+                participantNo="", collector="other", assignMethod="local", locale="zh-TW", materialsVersion="zh-TW-closed-3",
                 startedAt="2026-12-05T10:00:00Z", totalTime=300, pageTimes={}, kiosk=False, answers=answers)
 
 
 def balanced_sample():
-    labels = {"E": [("home","居家生活"), ("kitchen","廚房家電"), ("computer","電腦與周邊"), ("phone","手機與穿戴裝置")],
-              "B": [("accounts","帳戶與卡片"), ("payments","付款與轉帳"), ("savings","儲蓄與存款"), ("investments","投資理財")]}
+    labels = {"E": [("home","居家家電"), ("kitchen","廚房家電"), ("computer","電腦與周邊"), ("mobile","手機與行動裝置")],
+              "B": [("accounts","帳戶與支付"), ("savings","儲蓄與投資"), ("borrowing","貸款與信用"), ("insurance","保險與退休")]}
     items = [payload(f"PRIVATE_ID_{i}", arm=ARMS[i%4], seed=i) for i in range(12)]
     for item in items:
         for session in item["sorts"]:

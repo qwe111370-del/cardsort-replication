@@ -19,7 +19,7 @@ VARIANTS = ("E35", "E20", "B35", "B20")
 ARMS = ("E35-B20", "B20-E35", "E20-B35", "B35-E20")
 STUDY_CARDS = json.loads((ROOT / "analysis/study_cards.json").read_text(encoding="utf-8"))
 FEEDBACK = ("labelClarity", "sortDifficulty", "concentration", "timeAmount", "cardQuantity")
-GROUPS = {"E": [["home", "居家生活"], ["kitchen", "廚房家電"], ["computer", "電腦與周邊"], ["phone", "手機與穿戴裝置"], ["av", "影音娛樂"], ["gaming", "電玩遊戲"], ["camera", "攝影器材"], ["personal", "個人護理"], ["climate", "空調與冷暖"], ["other", "其他／不確定"]], "B": [["accounts", "帳戶與卡片"], ["payments", "付款與轉帳"], ["savings", "儲蓄與存款"], ["investments", "投資理財"], ["borrowing", "貸款與信用"], ["mortgages", "房屋貸款"], ["insurance", "保險"], ["pensions", "退休規劃"], ["security", "安全與隱私"], ["support", "協助與理財教育"], ["other", "其他／不確定"]]}
+GROUPS = {"E": [["home", "居家家電"], ["kitchen", "廚房家電"], ["computer", "電腦與周邊"], ["mobile", "手機與行動裝置"], ["entertainment", "影音娛樂與遊戲"]], "B": [["accounts", "帳戶與支付"], ["savings", "儲蓄與投資"], ["borrowing", "貸款與信用"], ["insurance", "保險與退休"], ["support", "安全與理財協助"]]}
 COLLECTORS = ("ran", "lian", "tseng", "wang", "other")
 MAX_BYTES = 1024 * 1024
 
@@ -52,7 +52,7 @@ def validate_payload(p):
     a = p.get("answers")
     text_keys = ("age", "gender", "education", "income", "domainE", "domainB", "crt1", "crt2",
                  "crt3", "crtSeen", "crtSeenWhich", "att1", "att2", "note")
-    if (p.get("design") != "within-domain-v1" or p.get("materialsVersion") != "zh-TW-closed-2"
+    if (p.get("design") != "within-domain-v1" or p.get("materialsVersion") != "zh-TW-closed-3"
             or p.get("locale") != "zh-TW" or p.get("sortType") != "closed"
             or p.get("assignMethod") not in ("local", "server") or type(p.get("kiosk")) is not bool
             or not isinstance(p.get("client"), dict) or not isinstance(p.get("pageTimes"), dict)

@@ -62,7 +62,7 @@ class MockTests(unittest.TestCase):
                           "feedback": dict.fromkeys(FEEDBACK, 3)})
         return {"respondent": str(uuid.uuid4()), "collector": "ran", "arm": arm,
                 "assignMethod": "local", "locale": "zh-TW", "sortType": "closed",
-                "materialsVersion": "zh-TW-closed-2", "design": "within-domain-v1", "client": {},
+                "materialsVersion": "zh-TW-closed-3", "design": "within-domain-v1", "client": {},
                 "kiosk": False, "startedAt": "2026-12-05T00:00:00Z", "totalTime": 120, "pageTimes": {},
                 "answers": answers, "sorts": sorts, **changes}
 
