@@ -60,14 +60,14 @@ class MockTests(unittest.TestCase):
             sorts.append({"variant": variant, "domain": domain, "order": order, "time": 12,
                           "categories": 1, "cardsShown": cards, "sort": [group], "interactions": [],
                           "feedback": dict.fromkeys(FEEDBACK, 3)})
-        return {"respondent": str(uuid.uuid4()), "collector": "ran", "arm": arm,
+        return {"respondent": str(uuid.uuid4()), "collector": "R", "arm": arm,
                 "assignMethod": "local", "locale": "zh-TW", "sortType": "closed",
                 "materialsVersion": "zh-TW-closed-3", "design": "within-domain-v1", "client": {},
                 "kiosk": False, "startedAt": "2026-12-05T00:00:00Z", "totalTime": 120, "pageTimes": {},
                 "answers": answers, "sorts": sorts, **changes}
 
     def assign(self, respondent=None):
-        return self.get("assign", collector="ran", respondent=respondent or str(uuid.uuid4()))
+        return self.get("assign", collector="R", respondent=respondent or str(uuid.uuid4()))
 
     def test_ping_and_static_file(self):
         self.assertEqual(self.get("ping"), {"ok": True, "version": "1.0.0"})
@@ -110,7 +110,7 @@ class MockTests(unittest.TestCase):
 
     def test_stats_use_answers(self):
         self.assertIsNone(self.get("stats")["lastSubmissionAt"])
-        people = [self.payload(), self.payload(collector="lian", arm="B35-E20")]
+        people = [self.payload(), self.payload(collector="L", arm="B35-E20")]
         people[1]["answers"]["att2"] = "12"
         for p in people:
             self.assertFalse(self.submit(p)["duplicate"])
@@ -120,7 +120,7 @@ class MockTests(unittest.TestCase):
                                    "byArm", "lastSubmissionAt", "updatedAt"})
         self.assertEqual((s["total"], s["valid"]), (2, 1))
         self.assertEqual(s["byVariant"], {"E35": 1, "B35": 1, "B20": 1, "E20": 1})
-        self.assertEqual(s["byCollector"], {"ran": 1, "lian": 1, "wang": 0, "tseng": 0, "other": 0})
+        self.assertEqual(s["byCollector"], {"R": 1, "L": 1, "W": 0, "T": 0, "other": 0})
         self.assertEqual(s["byArm"]["B35-E20"], 1)
         self.assertTrue(s["lastSubmissionAt"])
         self.assertEqual([x["respondent"] for x in self.get("export")["submissions"]],

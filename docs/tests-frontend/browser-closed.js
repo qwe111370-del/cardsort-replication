@@ -37,7 +37,7 @@ async function run(browser,width,practice=false) {
   await page.goto(origin+'/?kiosk=1');await layout();
   if(practice) await page.locator('#practice').click();
   else {await page.locator('#agree').check();await page.locator('#begin').click();}
-  if(!practice) await page.locator('#collector').selectOption('ran');await layout();
+  if(!practice) await page.locator('#collector').selectOption('R');await layout();
   const badge=await page.locator('#participant').innerText();
   if(practice) assert.equal(badge,'測試模式');
   else if(offlineAssign) assert.equal(badge,'受試者編號 送出後產生');

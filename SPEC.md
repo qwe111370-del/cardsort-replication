@@ -1,7 +1,7 @@
 # 卡片分類復現實驗：系統規格書（SPEC）
 
 > **實作後的變更（2026-12-05）**
-> - 不用個人專屬連結；初始問卷加必填「實驗主持人」下拉選單（冉云豪、連顥哲、曾孟薰、王浩宇）。
+> - 不用個人專屬連結；初始問卷加必填「實驗主持人」下拉選單（R、L、T、W，以組員姓氏英文字首代表）。
 > - 匯出改為公開匿名匯出（去除文字意見與瀏覽器資訊），排程分析不需任何 secret。
 > - 依論文原作：Mantel 用 Pearson、主分析不排除注意力檢查未通過者（已用論文資料重現 r = .933／.783）。
 > - 受試者為台灣人：網站全面繁體中文化，英文原文可切換顯示；卡片顯示中文譯名，但送出資料仍以英文原名為識別；CRT 第 1 題改用新台幣、收入改台灣級距（存值見 `materials.js`）。中文類別名稱以 `analysis/theme_coding_zh.csv` 預設對照，其餘由組員在 `analysis/theme_coding.csv` 補編碼。
@@ -54,14 +54,15 @@ cardsort-replication/
 - 卡片呈現順序：每位受試者隨機打亂。
 - 收集人員（來自 PPT 封面的四位組員）：
 
-| code | 姓名 | 學號 |
-|---|---|---|
-| `ran` | 冉云豪 | 115378016 |
-| `lian` | 連顥哲 | 115378024 |
-| `tseng` | 曾孟薰 | 115378031 |
-| `wang` | 王浩宇 | 115378049 |
+| code | 說明 |
+|---|---|
+| `R` | 組員 R |
+| `L` | 組員 L |
+| `T` | 組員 T |
+| `W` | 組員 W |
+| `other` | 其他 |
 
-  **不使用專屬連結**：所有人用同一個網址。在受試者資料頁（Initial questionnaire 的 Demographics 區塊最上方）加一個必填下拉欄位「Experimenter / 實驗主持人」，選項為上表四人（顯示「冉云豪」等姓名，值存 code），預設為「請選擇」。前端只送 code，不送學號。此欄是本復現新增的行政欄位，不屬於論文原文題目，畫面上以小標「For the research team / 研究人員用」區隔。
+  **不使用專屬連結**：所有人用同一個網址。在受試者資料頁（Initial questionnaire 的 Demographics 區塊最上方）加一個必填下拉欄位「Experimenter / 實驗主持人」，選項為上表代碼（畫面只顯示 R、L、T、W，不顯示姓名），預設為「請選擇」。前端只送代碼。此欄是本復現新增的行政欄位，不屬於論文原文題目，畫面上以小標「For the research team / 研究人員用」區隔。
 - 現場施測模式：`?kiosk=1`。完成頁顯示「下一位受試者」按鈕，清除本機進度並回到歡迎頁；kiosk 模式下記住上一次選的實驗主持人作為下一位的預設值（仍可改）。
 
 ## 3. 流程（依論文 README「Experiment」一節；每步一頁，頂端顯示步驟條）
@@ -170,7 +171,7 @@ That's it, let's get started!
 {
   "schema": 1,
   "respondent": "uuid-v4",
-  "collector": "ran",
+  "collector": "R",
   "variant": "E30",
   "domainSet": "E",
   "assignMethod": "server",
@@ -202,7 +203,7 @@ That's it, let's get started!
 - `POST {apiUrl}`，`Content-Type: text/plain;charset=utf-8`，body = `JSON.stringify({"action":"submit","payload":{...}})` → `{"ok":true,"respondent":"uuid","duplicate":false}`
   以 `respondent` 去重（重送同一筆回 `duplicate:true`，不重複寫入）。
 - `GET  {apiUrl}?action=stats` → 只給彙總、不含個資：
-  `{"ok":true,"total":12,"valid":11,"byVariant":{"E50":3,...},"byCollector":{"ran":4,...},"byCollectorVariant":{"ran":{"E50":1,...},...},"lastSubmissionAt":"ISO8601","updatedAt":"ISO8601"}`
+  `{"ok":true,"total":12,"valid":11,"byVariant":{"E50":3,...},"byCollector":{"R":4,...},"lastSubmissionAt":"ISO8601","updatedAt":"ISO8601"}`
   `valid` = 兩題注意力檢查都通過的人數。
 - `GET  {apiUrl}?action=export` → `{"ok":true,"submissions":[payload, ...]}`。公開、不需金鑰；已移除 `answers.note`、`answers.crtSeenWhich` 與 `client`。
 - `GET  {apiUrl}?action=ping` → `{"ok":true,"version":"1.0.0"}`

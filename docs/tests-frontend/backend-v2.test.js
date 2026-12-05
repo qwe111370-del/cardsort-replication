@@ -24,7 +24,7 @@ test('Apps Script 將兩輪資料寫入各領域欄位，長 JSON 可完整還�
   const startedAt='2026-12-05T00:00:00Z';
   const a=Object.fromEntries(Array.from({length:15},(_,i)=>['bf'+(i+1),3]));
   Object.assign(a,{att1:'Salad',att2:'30',note:'長文字'.repeat(24000)});
-  const p=L.payload({respondent:'r',collector:'ran',arm,sorts,assignMethod:'local',startedAt,finishedAt:startedAt,answers:a},{},false);
+  const p=L.payload({respondent:'r',collector:'R',arm,sorts,assignMethod:'local',startedAt,finishedAt:startedAt,answers:a},{},false);
   ctx.validateStudy(p);
   const invalid=structuredClone(p);invalid.sorts.reverse();
   assert.throws(()=>ctx.validateStudy(invalid),/invalid sorts/);

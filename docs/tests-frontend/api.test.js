@@ -41,12 +41,12 @@ test('重試五次，以指數退避重送原 payload，失敗後仍可補送',a
 test('分派請求、錯誤回應的備援與示範模式資料隔離',async()=>{
   let good=true;
   const {api}=fixture('/api',async(url)=>{
-    assert.equal(url.searchParams.get('action'),'assign');assert.equal(url.searchParams.get('collector'),'ran');
+    assert.equal(url.searchParams.get('action'),'assign');assert.equal(url.searchParams.get('collector'),'R');
     assert.equal(url.searchParams.get('respondent'),'r1');
     return success({arm:good?'B20-E35':'invalid'});
   });
-  assert.equal((await api.assign('ran','r1')).arm,'B20-E35');good=false;
-  assert.equal((await api.assign('ran','r1')).assignMethod,'local');
+  assert.equal((await api.assign('R','r1')).arm,'B20-E35');good=false;
+  assert.equal((await api.assign('R','r1')).assignMethod,'local');
   let calls=0;
   const demo=fixture('',async()=>{calls++;throw Error();});
   assert.ok(logic.arms.includes((await demo.api.assign('other','r2')).arm));

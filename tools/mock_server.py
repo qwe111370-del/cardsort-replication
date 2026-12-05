@@ -20,7 +20,7 @@ ARMS = ("E35-B20", "B20-E35", "E20-B35", "B35-E20")
 STUDY_CARDS = json.loads((ROOT / "analysis/study_cards.json").read_text(encoding="utf-8"))
 FEEDBACK = ("labelClarity", "sortDifficulty", "concentration", "timeAmount", "cardQuantity")
 GROUPS = {"E": [["home", "居家家電"], ["kitchen", "廚房家電"], ["computer", "電腦與周邊"], ["mobile", "手機與行動裝置"], ["entertainment", "影音娛樂與遊戲"]], "B": [["accounts", "帳戶與支付"], ["savings", "儲蓄與投資"], ["borrowing", "貸款與信用"], ["insurance", "保險與退休"], ["support", "安全與理財協助"]]}
-COLLECTORS = ("ran", "lian", "tseng", "wang", "other")
+COLLECTORS = ("R", "L", "T", "W", "other")
 MAX_BYTES = 1024 * 1024
 
 
