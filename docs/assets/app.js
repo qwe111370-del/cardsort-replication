@@ -1,8 +1,9 @@
 (() => {
   const M=Materials, api=StudyAPI, view=document.querySelector('#view');
-  // 實驗主持人固定為 R，不讓受試者選擇（網址的 c 參數一律忽略）
-  const COLLECTOR='R';
+  // 一般連結：受試者在資料頁的下拉欄位選擇實驗主持人。
+  // 專屬連結：網址加 ?c=R（或 L、T、W）時主持人固定為該代碼，資料頁不顯示選單。
   const params=new URLSearchParams(location.search);
+  const fixedCollector=['R','L','T','W'].find(c=>c===(params.get('c')||'').trim().toUpperCase())||'';
   const kiosk=params.get('kiosk')==='1';
   const practice=params.get('test')==='1';
   const draftKey=api.prefix+'draft:'+kiosk+(practice?':test':'');
@@ -11,15 +12,15 @@
     const b=crypto.getRandomValues(new Uint8Array(16)); b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
     return Array.from(b,(v,i)=>([4,6,8,10].includes(i)?'-':'')+v.toString(16).padStart(2,'0')).join('');
   }
-  function fresh() {
+  function fresh(collector=fixedCollector) {
     const start=now();
-    return {respondent:uuid(),collector:COLLECTOR,participantNo:'',consent:false,page:'welcome',startedAt:start,entered:start,
+    return {respondent:uuid(),collector,participantNo:'',consent:false,page:'welcome',startedAt:start,entered:start,
       pageTimes:Object.fromEntries(Logic.pages.map(p=>[p,0])),answers:{crtSeenWhich:'',note:''},sorts:[],design:'within-domain-v1',mv:'zh-TW-closed-4'};
   }
   let s=api.storage.get(draftKey)||fresh(), uploaded=false, sending=false;
   // 類別或材料改版時，舊草稿（例如 10／11 類版本）直接重置，避免送出時被後端拒收
   if(s.design!=='within-domain-v1'||s.mv!=='zh-TW-closed-4') s=fresh();
-  s.collector=COLLECTOR; // 舊草稿可能存著其他主持人或空白，一律改成 R
+  if(fixedCollector) s.collector=fixedCollector; // 專屬連結一律以網址的代碼為準
   function currentSort() {return s.sorts[Number(s.page.slice(-1))-1];}
   function answers() {return s.page.startsWith('feedback')?currentSort().feedback:s.answers;}
   function begin(assignment) {
@@ -81,7 +82,7 @@
       ev.preventDefault(); if(form.dataset.busy)return;form.dataset.busy='1';
       for(const el of form.elements)el.disabled=true;
       form.querySelector('#begin').innerHTML=e('正在準備研究…');
-      begin(await api.assign(COLLECTOR,s.respondent));
+      begin(await api.assign(fixedCollector,s.respondent));
     };
   }
   const title=cn=>'<h2 class="section-title">'+e(cn)+'</h2>';
@@ -95,13 +96,20 @@
     } else body='<div class="options">'+q.options.map((o,i)=>'<label class="option"><input type="radio" name="'+q.id+'" value="'+e(o)+'" '+(val===o?'checked':'')+'><span>'+e(q.translations[i])+'</span></label>').join('')+'</div>';
     return '<fieldset class="panel question" data-id="'+q.id+'" '+(kind!=='text'?'data-required':'')+'>'+heading+body+'</fieldset>';
   }
+  // 研究團隊用的行政欄位（非論文原文題目）：實驗主持人，必填
+  function experimenter() {
+    return '<fieldset class="panel question staff" data-id="collector" data-select-required><div class="staff-tag">研究人員用</div>'+
+      '<label for="collector" class="staff-label">'+e('實驗主持人（請選擇帶你進行本研究的組員）')+'</label>'+
+      '<div class="select-wrap"><select id="collector" name="collector"><option value="">請選擇…</option>'+
+      Object.entries(M.collectors).map(([v,n])=>'<option value="'+v+'" '+(s.collector===v?'selected':'')+'>'+e(n)+'</option>').join('')+'</select></div></fieldset>';
+  }
   function questionnaire() {
     const final=s.page==='final', feedback=s.page.startsWith('feedback');
     let n=0;
     const item=q=>question(q,++n);
     let html;
     if(feedback) html=M.feedback.map(([id,en,zh,...a])=>question({id,zh},++n,'scale',a)).join('');
-    else if(!final) html=title('基本資料')+[...M.demo,M.domains.E,M.domains.B].map(item).join('')+
+    else if(!final) html=(fixedCollector?'':experimenter())+title('基本資料')+[...M.demo,M.domains.E,M.domains.B].map(item).join('')+
       title('數學問題')+M.crt.map(item).join('')+'<div id="seen-which" '+(s.answers.crtSeen==='Yes'?'':'hidden')+'>'+question(M.which,++n,'text')+'</div>'+item(M.att1);
     else html=title('我是這樣的人……')+'<div class="scale-key">'+M.scale.map((v,i)=>'<span><b>'+(i+1)+'</b> '+e(M.scaleZh[i])+'</span>').join('')+'</div>'+
       M.big5.map(([en,cn],i)=>question({id:'bf'+(i+1),en,zh:cn},++n,'scale',[M.scale[0],M.scale[4],M.scaleZh[0],M.scaleZh[4]])).join('')+item(M.att2)+question(M.note,++n,'text');
@@ -109,6 +117,7 @@
     const form=view.querySelector('form');
     form.oninput=ev=>{
       const el=ev.target;
+      if(el.name==='collector'){s.collector=el.value;el.closest('fieldset').classList.remove('invalid');el.removeAttribute('aria-invalid');save();return;}
       answers()[el.name]=el.closest('.scale')?Number(el.value):el.value;
       el.closest('fieldset').classList.remove('invalid');el.removeAttribute('aria-invalid');
       if(el.name==='crtSeen') {
@@ -118,6 +127,13 @@
     };
     form.onsubmit=ev=>{
       ev.preventDefault();let first;
+      const staff=form.querySelector('[data-select-required]');
+      if(!practice && staff) {
+        const sel=staff.querySelector('select'),empty=!Object.hasOwn(M.collectors,sel.value);
+        staff.classList.toggle('invalid',empty);
+        if(empty){first=staff;sel.setAttribute('aria-invalid','true');}
+        else s.collector=sel.value; // 以畫面上的選項為準，避免狀態未同步時送出空白主持人
+      }
       for(const field of (practice?[]:form.querySelectorAll('[data-required]'))) {
         const empty=!field.querySelector(':checked');field.classList.toggle('invalid',empty);
         if(empty) {first??=field;field.querySelector('input').setAttribute('aria-invalid','true');}
@@ -168,7 +184,8 @@
     view.querySelector('#retry').onclick=upload;
     if(kiosk)view.querySelector('#restart').onclick=()=>{
       if(!uploaded)api.retain(s.payload);
-      api.storage.remove(draftKey);s=fresh();uploaded=false;save();render();
+      // 現場施測：下一位沿用上一位選的實驗主持人作為預設值（仍可修改；專屬連結固定不變）
+      const prev=fixedCollector||s.collector;api.storage.remove(draftKey);s=fresh(prev);uploaded=false;save();render();
     };
     displayNumber();upload();
   }

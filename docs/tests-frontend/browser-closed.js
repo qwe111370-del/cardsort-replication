@@ -37,7 +37,7 @@ async function run(browser,width,practice=false) {
   await page.goto(origin+'/?kiosk=1');await layout();
   if(practice) await page.locator('#practice').click();
   else {await page.locator('#agree').check();await page.locator('#begin').click();}
-  await layout();
+  if(!practice) await page.locator('#collector').selectOption('R');await layout();
   const badge=await page.locator('#participant').innerText();
   if(practice) assert.equal(badge,'測試模式');
   else if(offlineAssign) assert.equal(badge,'受試者編號 送出後產生');
@@ -82,7 +82,7 @@ async function run(browser,width,practice=false) {
   if(practice) {
     await page.getByRole('heading',{name:'測試完成，資料未送出'}).waitFor();await layout();
     await page.locator('#again').click();
-    await page.getByRole('heading',{name:'初始問卷'}).waitFor();
+    await page.locator('#collector').waitFor();
     assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
     console.log({width,practice,rounds,requests});await context.close();return;
   }
