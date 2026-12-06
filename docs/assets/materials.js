@@ -280,7 +280,7 @@
     scale: ['Disagree strongly','Disagree a little','Neutral; no opinion','Agree a little','Agree strongly'],
     scaleZh: ['非常不同意','有些不同意','中立；無意見','有些同意','非常同意'],
     note: question('note',"Is there anything else you'd like to tell us regarding this study?",'關於本研究，你還有什麼想告訴我們的嗎？'),
-    collectors: {R:'R',L:'L',T:'T',W:'W',other:'其他'}};
+    collectors: {R:'R'}};
   if (typeof module !== 'undefined') module.exports = materials;
   else window.Materials = materials;
 })();

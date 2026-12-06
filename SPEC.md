@@ -1,7 +1,7 @@
 # 卡片分類復現實驗：系統規格書（SPEC）
 
 > **實作後的變更（2026-12-05）**
-> - 不用個人專屬連結；初始問卷加必填「實驗主持人」下拉選單（R、L、T、W，以組員姓氏英文字首代表）。
+> - 不用個人專屬連結；2026-12-06 起實驗主持人固定為 R，初始問卷不再顯示「實驗主持人」下拉選單（下方舊說明保留作紀錄）。
 > - 匯出改為公開匿名匯出（去除文字意見與瀏覽器資訊），排程分析不需任何 secret。
 > - 依論文原作：Mantel 用 Pearson、主分析不排除注意力檢查未通過者（已用論文資料重現 r = .933／.783）。
 > - 受試者為台灣人：網站全面繁體中文化，英文原文可切換顯示；卡片顯示中文譯名，但送出資料仍以英文原名為識別；CRT 第 1 題改用新台幣、收入改台灣級距（存值見 `materials.js`）。中文類別名稱以 `analysis/theme_coding_zh.csv` 預設對照，其餘由組員在 `analysis/theme_coding.csv` 補編碼。
@@ -62,13 +62,13 @@ cardsort-replication/
 | `W` | 組員 W |
 | `other` | 其他 |
 
-  **不使用專屬連結**：所有人用同一個網址。在受試者資料頁（Initial questionnaire 的 Demographics 區塊最上方）加一個必填下拉欄位「Experimenter / 實驗主持人」，選項為上表代碼（畫面只顯示 R、L、T、W，不顯示姓名），預設為「請選擇」。前端只送代碼。此欄是本復現新增的行政欄位，不屬於論文原文題目，畫面上以小標「For the research team / 研究人員用」區隔。
-- 現場施測模式：`?kiosk=1`。完成頁顯示「下一位受試者」按鈕，清除本機進度並回到歡迎頁；kiosk 模式下記住上一次選的實驗主持人作為下一位的預設值（仍可改）。
+  **不使用專屬連結**：所有人用同一個網址。在受試者資料頁（Initial questionnaire 的 Demographics 區塊最上方）加一個必填下拉欄位「Experimenter / 實驗主持人」，選項為上表代碼（畫面只顯示 R、L、T、W，不顯示姓名），預設為「請選擇」。前端只送代碼。此欄是本復現新增的行政欄位，不屬於論文原文題目，畫面上以小標「For the research team / 研究人員用」區隔。**2026-12-06 起已移除此下拉欄，前端一律送 `collector: "R"`。**
+- 現場施測模式：`?kiosk=1`。完成頁顯示「下一位受試者」按鈕，清除本機進度並回到歡迎頁；實驗主持人固定為 R。
 
 ## 3. 流程（依論文 README「Experiment」一節；每步一頁，頂端顯示步驟條）
 
 1. **Welcome**：論文 Welcome message 原文＋中文輔助；下方加上知情同意（中文為主，因屬本課程倫理需求）：說明匿名、不收姓名與聯絡方式、約 20 分鐘、可隨時退出、資料僅供本復現研究分析、彙總結果會公開在網站上。勾選「我已滿 18 歲並同意參加 / I am 18 or older and agree to participate」才能繼續。
-2. **Initial questionnaire**：實驗主持人下拉欄（必填，見第 2 節）→ Demographics（5 題；第 5 題依情境的卡片集顯示 e-commerce 或 bank 版本）→ CRT 3 題 → 是否看過這三題（Yes/No）→ 若看過，說明是哪幾題（選填自由文字）→ Attention check 1。全部單選必填（自由文字除外）。
+2. **Initial questionnaire**：Demographics（5 題；第 5 題依情境的卡片集顯示 e-commerce 或 bank 版本）→ CRT 3 題 → 是否看過這三題（Yes/No）→ 若看過，說明是哪幾題（選填自由文字）→ Attention check 1。全部單選必填（自由文字除外）。
 3. **Instructions**：論文 Instructions 原文，`fifty (50)` 或 `thirty (30)` 依情境替換；四個 Step 用圖示卡片呈現。
 4. **Card sort**（開放式，見第 5 節）。
 5. **Final questionnaire**：Feedback 5 題（5 點量表）→ Big-5 15 題（5 點量表，題序照原文）→ Attention check 2 → 「Is there anything else you'd like to tell us regarding this study?」（選填）。
@@ -247,7 +247,7 @@ That's it, let's get started!
 
 ## 10. collect.html（收集人員中心，Codex A）
 - 單一共用受試者連結（`index.html`）＋一鍵複製、QR code（用 `docs/vendor/qrcode.js` 畫 SVG／canvas，可下載 PNG）、現場施測模式連結（`index.html?kiosk=1`）。不做個人專屬連結。
-- 即時進度（呼叫 `stats`，每 30 秒更新）：總進度 x / 160、四情境各 x / 40 的進度條、四位實驗主持人各自已收人數（目標每人 40，依受試者頁選的實驗主持人統計）、有效人數、最後一筆時間。API 無法連線時顯示友善錯誤。
+- 即時進度（呼叫 `stats`，每 30 秒更新）：總進度 x / 160、四情境各 x / 40 的進度條、實驗主持人 R 的已收人數、有效人數、最後一筆時間。API 無法連線時顯示友善錯誤。
 - 連到 results.html 的入口。
 
 ## 11. 驗收共通要求
