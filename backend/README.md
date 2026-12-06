@@ -6,7 +6,7 @@
 |---|---|
 | 擁有者 | 研究團隊（組員 R）的 Google 帳號 |
 | 網頁應用程式 | `docs/config.js` 的 `apiUrl`（結尾 `/exec`），執行身分「我」、存取權「所有人」 |
-| 資料表 | Google 試算表「第 9 組卡片分類實驗」，分頁 `submissions`、`results`、`interactions`、`assignments`（不公開） |
+| 資料表 | Google 試算表「卡片分類實驗」，分頁 `submissions`、`results`、`interactions`、`assignments`（不公開） |
 | 程式 | 本資料夾的 `Code.gs`；專案另加入「Google Sheets API」進階服務（識別碼 `Sheets`） |
 
 ## API

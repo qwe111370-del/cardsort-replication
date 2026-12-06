@@ -67,7 +67,7 @@ cardsort-replication/
 
 ## 3. 流程（依論文 README「Experiment」一節；每步一頁，頂端顯示步驟條）
 
-1. **Welcome**：論文 Welcome message 原文＋中文輔助；下方加上知情同意（中文為主，因屬本課程倫理需求）：說明匿名、不收姓名與聯絡方式、約 20 分鐘、可隨時退出、資料僅供「認知人因」課程第 9 組復現研究分析、彙總結果會公開在網站上。勾選「我已滿 18 歲並同意參加 / I am 18 or older and agree to participate」才能繼續。
+1. **Welcome**：論文 Welcome message 原文＋中文輔助；下方加上知情同意（中文為主，因屬本課程倫理需求）：說明匿名、不收姓名與聯絡方式、約 20 分鐘、可隨時退出、資料僅供本復現研究分析、彙總結果會公開在網站上。勾選「我已滿 18 歲並同意參加 / I am 18 or older and agree to participate」才能繼續。
 2. **Initial questionnaire**：實驗主持人下拉欄（必填，見第 2 節）→ Demographics（5 題；第 5 題依情境的卡片集顯示 e-commerce 或 bank 版本）→ CRT 3 題 → 是否看過這三題（Yes/No）→ 若看過，說明是哪幾題（選填自由文字）→ Attention check 1。全部單選必填（自由文字除外）。
 3. **Instructions**：論文 Instructions 原文，`fifty (50)` 或 `thirty (30)` 依情境替換；四個 Step 用圖示卡片呈現。
 4. **Card sort**（開放式，見第 5 節）。

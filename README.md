@@ -1,4 +1,4 @@
-# 卡片分類復現實驗（認知人因 第 9 組）
+# 卡片分類復現實驗
 
 線上復現 Kuric, Demcak & Krajcovic (2026)〈Card Sorting with Fewer Cards and the Same Mental Models? A Re-examination of an Established Practice〉，*International Journal of Human–Computer Interaction*，DOI [10.1080/10447318.2025.2603633](https://doi.org/10.1080/10447318.2025.2603633)。
 

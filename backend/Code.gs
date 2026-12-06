@@ -47,7 +47,7 @@ function withDatabase(work) {
         properties: {sheetId, title: name, gridProperties: {columnCount: HEADERS[name].length}},
         data: [{rowData: [rowData(HEADERS[name])]}]
       }));
-      id = Sheets.Spreadsheets.create({properties: {title: '第 9 組卡片分類實驗'}, sheets}).spreadsheetId;
+      id = Sheets.Spreadsheets.create({properties: {title: '卡片分類實驗'}, sheets}).spreadsheetId;
       props.setProperty('SHEET_ID', id);
     }
     return work(id);

@@ -8,7 +8,7 @@
   const link=new URL('index.html',location.href);
   const kioskLink=new URL('index.html',location.href);kioskLink.searchParams.set('kiosk','1');
   const testLink=new URL(link);testLink.searchParams.set('test','1');
-  view.innerHTML='<div class="eyebrow">認知人因 · 第 9 組</div><h1>收集人員中心</h1><p class="lead">所有受試者都用同一個實驗連結；受試者會在資料頁選擇實驗主持人，進度依此分別統計。</p>'+
+  view.innerHTML='<div class="eyebrow">卡片分類研究</div><h1>收集人員中心</h1><p class="lead">所有受試者都用同一個實驗連結；受試者會在資料頁選擇實驗主持人，進度依此分別統計。</p>'+
     '<section class="panel share share-single"><div><h2>受試者實驗連結</h2><label for="link">共用連結（傳給受試者或印出 QR code）</label><div class="copyrow"><input id="link" readonly><button id="copy">複製連結</button></div><label for="test-link">測試模式連結</label><div class="copyrow"><input id="test-link" readonly><button id="copy-test">複製測試連結</button></div><p id="copy-status" role="status"></p>'+
     '<p class="lead" style="font-size:14px;margin-top:14px">現場施測（同一台電腦連續施測多位受試者）請用：</p><a id="kiosk" class="toplink" target="_blank" rel="noopener">開啟現場施測模式 ↗</a></div>'+
     '<div class="qr"><canvas aria-label="受試者實驗連結 QR code"></canvas><button id="png">下載 QR PNG ↓</button></div></section>'+

@@ -62,11 +62,11 @@
     s.page=page;s.entered=end;save();render();window.scrollTo(0,0);view.querySelector('h1')?.focus({preventScroll:true});
   }
   function welcome(){
-    view.innerHTML='<div class="welcome-grid"><article class="panel intro"><div class="study-art" aria-hidden="true"><div class="art-card a"></div><div class="art-card b"></div><div class="art-card c"><i></i><i></i><i></i></div></div><div class="intro-copy"><div class="eyebrow">認知人因 · 第 9 組</div>'+
+    view.innerHTML='<div class="welcome-grid"><article class="panel intro"><div class="study-art" aria-hidden="true"><div class="art-card a"></div><div class="art-card b"></div><div class="art-card c"><i></i><i></i><i></i></div></div><div class="intro-copy"><div class="eyebrow">線上研究 · 復現實驗</div>'+
       headline('卡片分類研究')+'<div class="meta">約 20 分鐘 · 匿名研究</div>'+
       M.welcome.map(([,cn])=>'<p>'+e(cn)+'</p>').join('')+'</div></article>'+
       '<form class="panel consent" id="entry"><h2>'+e('知情同意')+'</h2>'+
-      '<p lang="zh-Hant">本研究採匿名方式，不收集姓名與聯絡方式，約需 20 分鐘。你可隨時退出。資料供「認知人因」課程第 9 組復現研究分析；彙總結果與匿名作答資料（不含文字意見）會公開於網站，供研究復現使用。</p>'+
+      '<p lang="zh-Hant">本研究採匿名方式，不收集姓名與聯絡方式，約需 20 分鐘。你可隨時退出。資料僅供本復現研究分析；彙總結果與匿名作答資料（不含文字意見）會公開於網站，供研究復現使用。</p>'+
       '<label class="agree"><input type="checkbox" id="agree" required '+(s.consent?'checked':'')+'><span>我已滿 18 歲並同意參加</span></label>'+
       button('開始研究','begin')+'<button type="button" id="practice">練習／測試（資料不會送出）</button></form></div>';
     const form=view.querySelector('form');
