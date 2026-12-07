@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 import re
 import random
@@ -22,6 +23,7 @@ FEEDBACK = ("labelClarity", "sortDifficulty", "concentration", "timeAmount", "ca
 GROUPS = {"E": [["home", "居家家電"], ["kitchen", "廚房家電"], ["computer", "電腦與周邊"], ["mobile", "手機與行動裝置"], ["entertainment", "影音娛樂與遊戲"]], "B": [["accounts", "帳戶與支付"], ["savings", "儲蓄與投資"], ["borrowing", "貸款與信用"], ["insurance", "保險與退休"], ["support", "安全與理財協助"]]}
 COLLECTORS = ("R", "L", "T", "W", "other")
 MAX_BYTES = 1024 * 1024
+REFRESH_COOLDOWN = 300
 
 
 def timestamp():
@@ -110,9 +112,10 @@ def validate_sort(r, index, variant):
 
 
 class Store:
-    def __init__(self, path, reset=False):
+    def __init__(self, path, reset=False, refresh_cooldown=REFRESH_COOLDOWN):
         self.path = Path(path)
         self.lock = Lock()
+        self.refresh_cooldown = refresh_cooldown
         self.path.parent.mkdir(parents=True, exist_ok=True)
         if reset or not self.path.exists():
             self.save({"assignments": [], "submissions": []})
@@ -134,6 +137,8 @@ class Store:
                 return self.assign(db, p)
             if action == "stats":
                 return stats(submissions)
+            if action == "refresh":
+                return self.refresh(db)
             if action == "export":
                 return {"ok": True, "submissions": [sanitize(s["payload"]) for s in submissions]}
             respondent = p["respondent"]
@@ -149,6 +154,20 @@ class Store:
             submissions.append({"receivedAt": timestamp(), "payload": p})
             self.save(db)
             return {"ok": True, "respondent": respondent, "duplicate": False, "participantNo": number}
+
+    def refresh(self, db):
+        last_refresh = db.get("lastRefreshAt")
+        if last_refresh:
+            previous = datetime.fromisoformat(last_refresh.replace("Z", "+00:00"))
+            elapsed = (datetime.now(timezone.utc) - previous).total_seconds()
+            remaining = math.ceil(self.refresh_cooldown - elapsed)
+            if remaining > 0:
+                return {"ok": True, "triggered": False, "lastRefreshAt": last_refresh,
+                        "retryAfter": remaining}
+        db["lastRefreshAt"] = timestamp()
+        self.save(db)
+        return {"ok": True, "triggered": True, "lastRefreshAt": db["lastRefreshAt"],
+                "retryAfter": self.refresh_cooldown}
 
     @staticmethod
     def number_for(db, respondent):
@@ -249,7 +268,7 @@ class Handler(SimpleHTTPRequestHandler):
         action = q.get("action")
         if action == "ping":
             return self.reply({"ok": True, "version": "1.0.0"})
-        if action not in ("assign", "stats", "export"):
+        if action not in ("assign", "stats", "export", "refresh"):
             return self.reply({"ok": False, "error": "unknown action"})
         if action == "assign":
             try:
@@ -290,8 +309,8 @@ def reject_constant(value):
     raise ValueError("invalid JSON")
 
 
-def create_server(port, path=DB, reset=False, docs=ROOT / "docs"):
-    store = Store(path, reset)
+def create_server(port, path=DB, reset=False, docs=ROOT / "docs", refresh_cooldown=REFRESH_COOLDOWN):
+    store = Store(path, reset, refresh_cooldown)
     server = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(docs)))
     server.store = store
     return server
@@ -301,8 +320,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--reset", action="store_true", help="清空本機模擬資料庫")
+    parser.add_argument("--refresh-cooldown", type=int, default=REFRESH_COOLDOWN,
+                        help="手動更新的冷卻秒數（預設 300）")
     args = parser.parse_args()
-    with create_server(args.port, reset=args.reset) as server:
+    if args.refresh_cooldown < 0:
+        parser.error("--refresh-cooldown 必須為非負整數")
+    with create_server(args.port, reset=args.reset, refresh_cooldown=args.refresh_cooldown) as server:
         print(f"本機網址 http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()

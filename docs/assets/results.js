@@ -208,8 +208,7 @@ function render(d, source) {
 async function progress(){
   const url=window.CARDSORT_CONFIG?.apiUrl;
   if(!url)return;
-  const section=byId("progress"), box=byId("progress-body");
-  section.hidden=false;
+  const box=byId("progress-body");
   try{
     const endpoint=new URL(url,location.href);
     endpoint.searchParams.set("action","stats");
@@ -225,28 +224,33 @@ async function progress(){
     }
   }catch{box.textContent="暫時無法取得收集進度。";}
 }
-if(!preview && query.get("source")!=="paper" && window.CARDSORT_CONFIG?.apiUrl){
-  progress();
-  setInterval(progress,30000);
-}
 const sourceButtons=document.querySelectorAll(".segments button");
 const files={live:"results/"+(preview && /^[A-Za-z0-9_-]+\.json$/.test(preview)?preview:"results.json"),paper:"results/paper.json"};
 let selectionVersion=0;
 let liveVersion=0;
+let liveGeneratedAt;
+let progressTimer;
+const pollIntervalMs=15_000;
+const pollLimitMs=8*60_000;
 
-async function load(source){
-  const res=await fetch(files[source],{cache:"no-cache"});
+async function fetchJson(url, options){
+  const res=await fetch(url,options);
   if(!res.ok) throw Error("無法取得分析資料");
   return res.json();
 }
 
-async function loadLive(){
+function load(source){
+  return fetchJson(files[source],{cache:"no-cache"});
+}
+
+async function loadLive(snapshot){
   const version=++liveVersion;
-  const data=await load("live");
+  const data=snapshot ?? await load("live");
   const counts=layout(data.meta).variants.map(v=>data.meta.n[v]);
   const total=participants(data.meta);
   const ready=counts.length===4 && counts.every(n=>n>=4);
   if(version===liveVersion){
+    liveGeneratedAt=data.meta.generatedAt;
     const note=byId("source-note");
     note.hidden=ready;
     note.textContent=ready?"":"本次收集目前 "+total+" 人，人數不足時先顯示以論文原始資料驗證分析程式的結果。";
@@ -254,13 +258,25 @@ async function loadLive(){
   return {data,ready};
 }
 
-async function selectSource(source, updateUrl=false){
+function updateProgress(source, refreshed){
+  const section=byId("progress");
+  section.hidden=!!preview || source==="paper" || !window.CARDSORT_CONFIG?.apiUrl;
+  if(section.hidden){
+    clearInterval(progressTimer);
+    progressTimer=undefined;
+    return;
+  }
+  if(!progressTimer || refreshed) progress();
+  if(!progressTimer) progressTimer=setInterval(progress,30000);
+}
+
+async function selectSource(source, updateUrl=false, snapshot){
   const version=++selectionVersion;
   byId("source-error").textContent="";
   try{
     let data;
     if(source!=="paper"){
-      const live=await loadLive();
+      const live=await loadLive(snapshot);
       if(version!==selectionVersion) return;
       source=source || (live.ready?"live":"paper");
       data=live.data;
@@ -274,6 +290,8 @@ async function selectSource(source, updateUrl=false){
       url.searchParams.set("source",source);
       history.replaceState(history.state,"",url);
     }
+    updateProgress(source,!!snapshot);
+    return true;
   }catch{
     if(version!==selectionVersion) return;
     if(!document.querySelector('.segments [aria-pressed="true"]')) byId("source").textContent="分析資料未載入";
@@ -281,6 +299,61 @@ async function selectSource(source, updateUrl=false){
   }
 }
 
+async function pollForResults(baseline){
+  const deadline=Date.now()+pollLimitMs;
+  let nextPoll=Date.now()+pollIntervalMs;
+  while(Date.now()<deadline){
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,Math.min(nextPoll,deadline)-Date.now())));
+    const now=Date.now();
+    if(now>=deadline) break;
+    nextPoll=now+pollIntervalMs;
+    try{
+      const data=await fetchJson(files.live+"?t="+now,{
+        cache:"no-store", signal:AbortSignal.timeout(Math.min(pollIntervalMs,deadline-now))
+      });
+      const generatedAt=data.meta?.generatedAt;
+      // 直接顯示本次輪詢取得的新版，避免再次讀到快取中的舊檔。
+      if(Date.now()<deadline && generatedAt && generatedAt!==baseline && await selectSource("live",true,data)){
+        return generatedAt;
+      }
+    }catch{ /* 發布期間檔案可能暫時無法讀取，下一次輪詢再試。 */ }
+  }
+}
+
+async function requestRefresh(){
+  const button=byId("refresh"), status=byId("refresh-status");
+  if(button.disabled || byId("progress").hidden) return;
+  button.disabled=true;
+  const baseline=liveGeneratedAt;
+  status.textContent="正在要求重新分析…";
+  try{
+    const url=new URL(window.CARDSORT_CONFIG.apiUrl,location.href);
+    url.searchParams.set("action","refresh");
+    const result=await fetchJson(url,{cache:"no-store",signal:AbortSignal.timeout(15_000)});
+    if(!result.ok || typeof result.triggered!=="boolean") throw Error(result.error);
+    if(result.triggered){
+      status.textContent="已開始重新分析，約 2～3 分鐘後會自動換上新結果。";
+    }else{
+      const time=new Date(result.lastRefreshAt).toLocaleString("zh-TW");
+      const minutes=Math.ceil(result.retryAfter/60);
+      // 上一次要求的分析已經跑完（目前結果比要求時間新），就不必再等待。
+      if(baseline && Date.parse(baseline)>Date.parse(result.lastRefreshAt)){
+        status.textContent="目前已是最新結果（分析時間 "+new Date(baseline).toLocaleString("zh-TW")+"）；若要再次更新，請約 "+minutes+" 分鐘後再試。";
+        return;
+      }
+      status.textContent=time+" 已有人要求更新，結果完成後會自動換上；若要再次更新，請約 "+minutes+" 分鐘後再試。";
+    }
+    const generatedAt=await pollForResults(baseline);
+    status.textContent=generatedAt?"已更新：分析時間 "+new Date(generatedAt).toLocaleString("zh-TW"):
+      "分析還沒完成，請稍後重新整理頁面。";
+  }catch(error){
+    status.textContent=error.message==="refresh not configured"?"手動更新尚未設定完成。":"暫時無法要求更新，請稍後再試。";
+  }finally{
+    button.disabled=false;
+  }
+}
+
+byId("refresh").onclick=requestRefresh;
 for(const button of sourceButtons) button.onclick=()=>selectSource(button.dataset.source,true);
 const requested=new URL(location.href).searchParams.get("source");
 if(requested==="paper") loadLive().catch(()=>{}); // 更新收集人數說明，獨立於論文資料載入。

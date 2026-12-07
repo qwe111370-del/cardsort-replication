@@ -74,6 +74,19 @@ class MockTests(unittest.TestCase):
         with urlopen(self.url.replace("/api", "/vendor/qrcode.js"), timeout=5) as r:
             self.assertGreater(len(r.read()), 0)
 
+    def test_refresh_cooldown(self):
+        first = self.get("refresh")
+        self.assertTrue(first["ok"])
+        self.assertIs(first["triggered"], True)
+        self.assertEqual(first["retryAfter"], 300)
+        self.assertRegex(first["lastRefreshAt"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")
+        second = self.get("refresh")
+        self.assertTrue(second["ok"])
+        self.assertIs(second["triggered"], False)
+        self.assertEqual(second["lastRefreshAt"], first["lastRefreshAt"])
+        self.assertGreater(second["retryAfter"], 0)
+        self.assertLessEqual(second["retryAfter"], first["retryAfter"])
+
     def test_balance_eight_and_repeat(self):
         first_id = str(uuid.uuid4())
         first = self.assign(first_id)

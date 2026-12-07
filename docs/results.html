@@ -16,7 +16,11 @@
   <p id="source-error" role="alert"></p>
 </div>
 <nav aria-label="研究結果"><a href="#summary">研究對照</a><a href="#matrix">相似度矩陣</a><a href="#sizes">樣本數</a><a href="#traits">個人差異</a><a href="#methods">研究方法</a></nav>
-<section id="progress" hidden><h2>即時收集進度</h2><div class="panel" id="progress-body"></div></section>
+<section id="progress" hidden>
+  <div class="progress-heading"><h2>即時收集進度</h2><button type="button" id="refresh">↻ 手動更新結果</button></div>
+  <p id="refresh-status" role="status" aria-live="polite"></p>
+  <div class="panel" id="progress-body"></div>
+</section>
 <section id="summary"><p class="kicker">RQ1 · STRUCTURE</p><h2>論文與本次復現</h2><p id="sample"></p><div class="grid two" id="comparisons"></div><details class="panel"><summary>完整數值對照與基本差異</summary><div id="detail"></div></details></section>
 <section id="matrix"><p class="kicker">RQ1 · SIMILARITY</p><h2>卡片相似度矩陣</h2><p>色彩越深，兩張卡被分到同類的比例越高。移動指標或點選圖格可看卡名，鍵盤可用方向鍵瀏覽。</p><div class="legend">0% <i></i> 100%</div><div id="heatmaps" class="grid four"></div></section>
 <section id="sizes"><p class="kicker">RQ2 · SAMPLE SIZE</p><h2>多少人能重現分類結構？</h2><div class="panel"><div class="controls"><label>情境 <select id="which"></select></label><label>比較基準 <select id="target"><option value="within">同情境全體</option><option value="between">完整組全體</option></select></label></div><div id="curve"></div></div></section>

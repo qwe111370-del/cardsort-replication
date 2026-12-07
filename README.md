@@ -8,6 +8,8 @@
 | 收集人員中心 | https://qwe111370-del.github.io/cardsort-replication/collect.html | 組員：共用連結、QR code、即時進度 |
 | 復現結果儀表板 | https://qwe111370-del.github.io/cardsort-replication/results.html | 所有人：論文 vs 本次復現 |
 
+在結果頁選擇「本次收集」後，任何人都能按「↻ 手動更新結果」要求重新分析。所有人共用 5 分鐘冷卻時間，頁面會在新結果發布後自動顯示。
+
 ## 實驗設計（按論文原文）
 
 - **本次設計（受試者最多約 25 人）**：每位受試者分類電商與銀行各一次；一個領域看完整 30 張、另一個領域從同一份 30 張隨機抽 18 張，順序與張數由後端平衡分派成四組（E30-B18、B18-E30、E18-B30、B30-E18）。四個條件（E30／E18／B30／B18）各約 12–13 人。30 張卡清單見 `analysis/study_cards.json`。

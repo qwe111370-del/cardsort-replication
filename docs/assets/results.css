@@ -9,3 +9,10 @@
 #source.paper{background:#eeedff;color:#3730a3;border-radius:4px}
 #source-note,#source-error{margin:.6rem 0 0;font-size:.9rem}
 #source-error:empty{display:none}
+.progress-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem 1rem;margin-bottom:.65rem}
+.progress-heading h2{margin:0}
+#refresh{border:1px solid var(--primary);border-radius:7px;background:white;color:var(--primary);font:inherit;font-weight:600;padding:.5rem .85rem;min-height:44px;cursor:pointer}
+#refresh:hover:enabled{background:var(--primary);color:white}
+#refresh:disabled{border-color:var(--line);color:var(--muted);cursor:wait}
+#refresh-status{margin:0;font-size:.9rem}
+#refresh-status:not(:empty){margin-bottom:.75rem}

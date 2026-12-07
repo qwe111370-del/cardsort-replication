@@ -6,6 +6,9 @@ const FEEDBACK = ['labelClarity','sortDifficulty','concentration','timeAmount','
 const COLLECTORS = ['R', 'L', 'T', 'W', 'other'];
 const MAX_BYTES = 1024 * 1024;
 const CELL_LIMIT = 50000;
+const GITHUB_REPO = 'qwe111370-del/cardsort-replication';
+const GITHUB_WORKFLOW = 'analyze.yml';
+const REFRESH_COOLDOWN_MS = 5 * 60 * 1000;
 const HEADERS = {
   submissions: [
     'receivedAt', 'respondent', 'participantNo', 'collector', 'arm', 'assignMethod', 'totalTime',
@@ -85,11 +88,51 @@ function doGet(e) {
         validateIdentity(q, true);
         return withDatabase(id => assign(id, q));
       case 'stats': return withDatabase(stats);
+      case 'refresh': return refreshResults();
       // 公開匯出（不需金鑰）：只含匿名欄位，已去除自由文字作答與瀏覽器資訊
       case 'export': return withDatabase(exportData);
       default: throw new InputError('unknown action');
     }
   });
+}
+
+function refreshResults() {
+  const props = PropertiesService.getScriptProperties();
+  const token = props.getProperty('GITHUB_TOKEN');
+  if (!token) throw new InputError('refresh not configured');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const lastRefresh = Number.parseInt(props.getProperty('LAST_REFRESH_AT'), 10);
+    const remaining = lastRefresh + REFRESH_COOLDOWN_MS - Date.now();
+    if (remaining > 0) {
+      return {ok: true, triggered: false, lastRefreshAt: new Date(lastRefresh).toISOString(),
+        retryAfter: Math.ceil(remaining / 1000)};
+    }
+
+    const url = 'https://api.github.com/repos/' + GITHUB_REPO + '/actions/workflows/' + GITHUB_WORKFLOW + '/dispatches';
+    const response = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({ref: 'main'}),
+      headers: {
+        Authorization: 'Bearer ' + token,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28'
+      },
+      muteHttpExceptions: true
+    });
+    const status = response.getResponseCode();
+    if (status !== 204) throw new Error('github dispatch failed: ' + status);
+
+    const now = Date.now();
+    props.setProperty('LAST_REFRESH_AT', String(now));
+    return {ok: true, triggered: true, lastRefreshAt: new Date(now).toISOString(),
+      retryAfter: REFRESH_COOLDOWN_MS / 1000};
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function isObject(value) {

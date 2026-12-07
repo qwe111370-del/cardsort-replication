@@ -233,6 +233,9 @@ That's it, let's get started!
 10. 測試：用 `--source paper` 跑，Full-E vs Subset-E 矩陣相關應約 .93、Full-B vs Subset-B 約 .78（容許 ±0.02）。pytest 放 `analysis/tests/`。
 
 ## 8. 自動化（Codex B）
+
+結果頁的「手動更新結果」按鈕透過 Apps Script 的 `GET ?action=refresh` 觸發分析，所有人共用 5 分鐘冷卻時間。頁面每 15 秒檢查一次 `results.json`，偵測到 `meta.generatedAt` 改變後顯示新版「本次收集」結果，最多等待 8 分鐘。
+
 `.github/workflows/analyze.yml`：每小時（cron `17 * * * *`）＋手動觸發。步驟：checkout → 安裝 Python 3.12 與 `analysis/requirements.txt` → 從 secrets `CARDSORT_API_URL`、`CARDSORT_EXPORT_KEY` 抓資料 → 跑分析 → 若 `docs/results/` 有變動才 commit & push（commit 訊息 `chore: update results [skip ci]`）。secrets 未設定時印出提示並以 0 結束。原始資料不得 commit 進 repo。
 
 ## 9. UI／UX 設計規範（「做好看一點」）

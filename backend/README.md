@@ -17,9 +17,18 @@
 | `?action=assign&respondent=…` | GET | 平衡分派 E30-B18、B18-E30、E18-B30、B30-E18（已完成＋2 小時內已分派人數最少者） |
 | `POST {action:"submit", payload}` | POST（`text/plain`） | 寫入一位受試者；同一 respondent 重送不會重複 |
 | `?action=stats` | GET | 現行設計的總數、有效人數及各組與主持人人數；舊組別的提交筆數另列於 `legacy` |
+| `?action=refresh` | GET | 要求重新執行 `analyze.yml`。所有訪客共用 5 分鐘冷卻時間，回傳是否觸發、上次觸發時間與剩餘秒數。 |
 | `?action=export` | GET | 公開匿名匯出，**不需金鑰**；已移除自由文字（`answers.note`、`answers.crtSeenWhich`）與瀏覽器資訊（`client`） |
 
 GitHub Actions 每小時呼叫 `export` 重跑分析，不需任何 secret。
+
+## 手動更新按鈕設定
+
+1. 在 GitHub 的「Settings」→「Developer settings」→「Personal access tokens」→「Fine-grained tokens」建立細粒度個人存取權杖。Resource owner 選 `qwe111370-del`，Repository access 選「Only select repositories」，只勾選 `cardsort-replication`。在 Repository permissions 將 Actions 設為「Read and write」。
+2. 到 Apps Script 的「專案設定」→「指令碼屬性」，新增 `GITHUB_TOKEN`，將權杖貼入屬性值並儲存。
+3. 更新 `Code.gs` 與 `appsscript.json`。若編輯器未顯示後者，可在「專案設定」勾選顯示資訊清單檔案。依下節將原部署更新為新版本，並以部署者帳號重新授權新增的外部連線權限。
+
+結果頁讀取 GitHub Pages 已發布的 `results/results.json`。若 Pages 設定為從 `main` 的 `/docs` 發布，現行 `analyze.yml` 使用 Actions 預設權杖推回的提交不會觸發 Pages 建置。此時還需要一次 Pages 部署，訪客才會看到新的分析時間。[GitHub Pages 分支發布說明](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#troubleshooting-publishing-from-a-branch)
 
 ## 更新程式但保留網址
 
