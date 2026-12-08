@@ -229,6 +229,7 @@ const files={live:"results/"+(preview && /^[A-Za-z0-9_-]+\.json$/.test(preview)?
 let selectionVersion=0;
 let liveVersion=0;
 let liveGeneratedAt;
+let liveReceived;
 let progressTimer;
 const pollIntervalMs=15_000;
 const pollLimitMs=8*60_000;
@@ -251,6 +252,7 @@ async function loadLive(snapshot){
   const ready=counts.length===4 && counts.every(n=>n>=4);
   if(version===liveVersion){
     liveGeneratedAt=data.meta.generatedAt;
+    liveReceived=data.meta.received;
     const note=byId("source-note");
     note.hidden=ready;
     note.textContent=ready?"":"本次收集目前 "+total+" 人，人數不足時先顯示以論文原始資料驗證分析程式的結果。";
@@ -327,6 +329,18 @@ async function requestRefresh(){
   const baseline=liveGeneratedAt;
   status.textContent="正在要求重新分析…";
   try{
+    // 沒有新資料時，分析不會發布新版本；先比對後台人數，避免白等 8 分鐘。
+    if(typeof liveReceived==="number"){
+      try{
+        const statsUrl=new URL(window.CARDSORT_CONFIG.apiUrl,location.href);
+        statsUrl.searchParams.set("action","stats");
+        const stats=await fetchJson(statsUrl,{cache:"no-store",signal:AbortSignal.timeout(15_000)});
+        if(stats.ok && stats.total===liveReceived){
+          status.textContent="目前結果已包含全部 "+stats.total+" 人，沒有新資料需要更新。";
+          return;
+        }
+      }catch{ /* 取不到人數時照常要求更新。 */ }
+    }
     const url=new URL(window.CARDSORT_CONFIG.apiUrl,location.href);
     url.searchParams.set("action","refresh");
     const result=await fetchJson(url,{cache:"no-store",signal:AbortSignal.timeout(15_000)});
